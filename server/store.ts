@@ -9,6 +9,8 @@ export interface Store {
   rewriteLog(id: string, entries: LogEntry[]): void
   loadAll(): { meta: RoomMeta; log: LogEntry[] }[]
   remove(id: string): void
+  /** 지금 규칙으로 이어갈 수 없는 방을 치운다 (파일 저장소는 지우지 않고 old 폴더로 옮긴다). 옮긴 곳을 돌려준다 */
+  archive(id: string): string | null
 }
 
 export class MemoryStore implements Store {
@@ -21,6 +23,10 @@ export class MemoryStore implements Store {
     return [...this.metas.values()].map((meta) => ({ meta: structuredClone(meta), log: structuredClone(this.logs.get(meta.id) ?? []) }))
   }
   remove(id: string): void { this.metas.delete(id); this.logs.delete(id) }
+  archive(id: string): string | null {
+    this.remove(id)
+    return null
+  }
 }
 
 /** `<dir>/<id>.json`(메타)와 `<dir>/<id>.log`(한 줄에 행동 하나) */
@@ -60,5 +66,15 @@ export class FileStore implements Store {
   }
   remove(id: string): void {
     for (const ext of ['json', 'log', 'json.tmp', 'log.tmp']) rmSync(this.path(id, ext), { force: true })
+  }
+  archive(id: string): string {
+    const old = join(this.dir, 'old')
+    mkdirSync(old, { recursive: true })
+    for (const ext of ['json', 'log']) {
+      if (existsSync(this.path(id, ext))) renameSync(this.path(id, ext), join(old, `${id}.${ext}`))
+    }
+    rmSync(this.path(id, 'json.tmp'), { force: true })
+    rmSync(this.path(id, 'log.tmp'), { force: true })
+    return old
   }
 }

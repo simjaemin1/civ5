@@ -4,7 +4,7 @@ import type { GameView } from '../../src/engine'
 import type { ServerMsg } from '../../src/online/protocol'
 import { Hub } from '../hub'
 import type { Conn } from '../hub'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { FileStore, MemoryStore } from '../store'
@@ -94,6 +94,31 @@ describe('파일 저장소', () => {
       send(g.hub, g.players[0], { type: 'closeRoom' })
       expect(new Hub(new FileStore(dir)).rooms.size).toBe(0)
     } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }, 60_000)
+
+  it('규칙이 바뀌어 기록을 다시 둘 수 없는 방은 복원하지 않고 old 폴더로 옮긴다 (나머지 방은 그대로)', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'civ5-rooms-'))
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    try {
+      const good = startedGame(2, 1, new FileStore(dir))
+      const bad = startedGame(2, 1, new FileStore(dir))
+      // 옛 규칙의 기록을 흉내 낸다: 지금 규칙으로는 둘 수 없는 행동
+      const store = new FileStore(dir)
+      store.appendLog(bad.id, [{ seat: 0, ai: false, action: { type: 'buildCity', cityTileId: 99999, sideTiles: {} } }])
+      const hub2 = new Hub(new FileStore(dir))
+      expect(hub2.rooms.has(good.id)).toBe(true)
+      expect(hub2.rooms.has(bad.id)).toBe(false)
+      expect(existsSync(join(dir, 'old', `${bad.id}.json`))).toBe(true)
+      expect(existsSync(join(dir, `${bad.id}.json`))).toBe(false)
+      expect(log.mock.calls.some((c) => String(c[0]).includes(bad.id))).toBe(true)
+      // 다음에 켤 때는 조용하다
+      log.mockClear()
+      expect(new Hub(new FileStore(dir)).rooms.size).toBe(1)
+      expect(log).not.toHaveBeenCalled()
+    } finally {
+      log.mockRestore()
       rmSync(dir, { recursive: true, force: true })
     }
   }, 60_000)
