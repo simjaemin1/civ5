@@ -30,12 +30,12 @@ console.log(
 )
 
 if (share && !publicUrl) {
-  const child = startTunnel(port, (url) => {
+  const tunnel = startTunnel(port, (url) => {
     publicUrl = url
     console.log(`\n✅ 인터넷 공개 주소: ${url}\n   방장도 이 주소로 열어 방을 만들면 초대 주소가 이 주소로 나옵니다. (서버를 끄면 주소도 사라집니다)\n`)
   })
   const stop = () => {
-    child?.kill()
+    tunnel.stop()
     process.exit(0)
   }
   process.on('SIGINT', stop)

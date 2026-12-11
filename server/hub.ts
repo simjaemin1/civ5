@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto'
+import { RuleError } from '../src/engine'
 import type { Action } from '../src/engine'
 import type { ClientMsg, JoinResult, ServerMsg } from '../src/online/protocol'
 import { Room, ServerError } from './room'
@@ -29,12 +30,20 @@ export class Hub {
 
   constructor(store: Store) {
     this.store = store
+    const archived: string[] = []
+    let archiveDir: string | null = null
     for (const { meta, log } of store.loadAll()) {
       try {
         this.rooms.set(meta.id, Room.restore(meta, log))
       } catch (e) {
-        console.error(`방 ${meta.id} 복원 실패:`, e)
+        // 방은 행동 기록을 처음부터 다시 둬서 복원한다. 그 뒤 규칙이 바뀌었으면 기록이 맞지 않아 이어갈 수 없다
+        if (!(e instanceof RuleError)) console.error(`방 ${meta.id} 복원 실패:`, e)
+        archiveDir = store.archive(meta.id) ?? archiveDir
+        archived.push(meta.id)
       }
+    }
+    if (archived.length) {
+      console.log(`이전 규칙으로 하던 방 ${archived.length}개(${archived.join(', ')})는 지금 규칙으로 이어갈 수 없어 치웠습니다${archiveDir ? ` (${archiveDir} 에 보관)` : ''}.`)
     }
   }
 
