@@ -1,10 +1,19 @@
-import { useState } from 'react'
+import { Suspense, lazy, useMemo, useRef, useState } from 'react'
 import type { Side, TileCard } from '../../engine'
-import { SIDES } from '../../engine'
+import { RESOURCES, SIDES, WONDERS, ctxOf, tileYield } from '../../engine'
 import type { Player } from '../../engine'
-import { TileView } from '../TileView'
-import { SIDE_LABEL } from '../format'
 import { ConfirmButton } from '../ConfirmButton'
+import { Res } from '../icons'
+import { usePrefs } from '../prefsStore'
+import type { ResName } from '../resUrls'
+import cityIcon from '../../assets/icons/city.png'
+import type { BuildSlot } from '../world3d/BuildScene'
+
+// 3D 무대는 three.js가 커서 필요할 때 불러온다
+const CityStage = lazy(() => import('../world3d/CityStage').then((m) => ({ default: m.CityStage })))
+
+/** 문명 색 (자리 순서, 3D 지도와 같은 색) */
+const PLAYER_COLORS = ['#d23b3b', '#2f6fd6', '#e0a526', '#2fa05a', '#8b4fc9']
 
 interface Props {
   hand: TileCard[]
@@ -12,24 +21,29 @@ interface Props {
   label: string
   onBuild: (cityTileId: number, sideTiles: Partial<Record<Side, number>>) => void
   extra?: React.ReactNode
-  /** 불모지 탈출: 타일을 "불모지 탈출" 칸에 끌어다 놓고(원하는 만큼) 버튼을 누르면 그 타일을 버리고 같은 수만큼 새로 뽑는다 */
+  /** 불모지 탈출: 타일을 "불모지" 칸에 끌어다 놓고(원하는 만큼) 버튼을 누르면 그 타일을 버리고 같은 수만큼 새로 뽑는다 */
   wasteland?: { onDiscard: (tileIds: number[]) => void; warn: string }
 }
 
-/** `d0`, `d1`… = 불모지 탈출 칸 (도시 칸이 아니다, 손의 타일 수만큼 있어 원하는 만큼 바꿀 수 있다) */
+/** 칸 이름: `city`, 사방(`N`…), `x0`… = 추가 타일, `d0`… = 불모지 탈출 */
 type Cell = 'city' | Side | `x${number}` | `d${number}`
-const isWaste = (k: Cell): boolean => k.startsWith('d')
+const isWaste = (k: string): boolean => k.startsWith('d')
 /** 십자 5칸 + 손이 5장을 넘으면 넘는 만큼의 추가 타일 칸 */
 const cellsFor = (n: number): Cell[] => ['city', ...SIDES, ...Array.from({ length: Math.max(0, n - 5) }, (_, i) => `x${i}` as const)]
-const cellLabel = (k: Cell): string => (k === 'city' ? '도시' : isWaste(k) ? '불모지 탈출' : k.startsWith('x') ? '추가 타일' : SIDE_LABEL[k as Side])
+
+/** 칸 사이 간격 (타일 한 변 = 1) */
+const GAP = 1.12
+const SIDE_POS: Record<Side, [number, number]> = { N: [0, -GAP], E: [GAP, 0], S: [0, GAP], W: [-GAP, 0] }
 
 /**
- * 손에 든 타일로 도시를 세운다: 십자 모양 자리에 바로 놓는다.
- * 타일(또는 놓인 칸)을 눌러 집고 → 칸을 누르면 놓이고, 칸에 있던 타일과 자리를 바꾼다.
- * 손이 5장을 넘으면(엘도라도 발견 등) 넘는 타일은 "추가 타일" 칸에 둔다: 영토로 붙는다.
- * 타일은 끌어다 놓아도 된다. 불모지 탈출을 할 수 있으면 "불모지 탈출" 칸이 손의 타일 수만큼 있다: 바꿀 타일을 거기에 넣고 버튼을 누른다.
+ * 손에 든 타일로 도시를 세운다 (3D): 받은 타일이 탁자 위 십자 칸에 떨어지고, 끌어서(마우스·손가락) 자리를 바꾼다.
+ * 가운데 칸 타일이 도시가 된다. "도시 건설"을 누르면 그 타일에서 성이 솟아오른 뒤 도시가 세워진다.
+ * 타일을 눌러 집고 다른 타일을 누르면 둘의 자리가 바뀐다 (끌기 어려울 때).
+ * 손이 5장을 넘으면(엘도라도 발견 등) 넘는 타일은 "추가" 칸에 둔다: 영토로 붙는다.
+ * 불모지 탈출을 할 수 있으면 오른쪽에 불모지 칸이 있다: 바꿀 타일을 거기에 넣고 버튼을 누른다.
  */
 export function CityBuilder({ hand, player, label, onBuild, extra, wasteland }: Props) {
+  const { prefs } = usePrefs()
   const CELLS = cellsFor(hand.length)
   const WASTE_CELLS: Cell[] = hand.map((_, i) => `d${i}` as const)
   // 처음 배치: 1장째가 도시, 나머지는 위·오른쪽·아래·왼쪽, 그다음 추가 타일 순서
@@ -39,33 +53,14 @@ export function CityBuilder({ hand, player, label, onBuild, extra, wasteland }: 
     return init
   })
   const [held, setHeld] = useState<number | null>(null)
+  const [hover, setHover] = useState<TileCard | null>(null)
+  const [building, setBuilding] = useState(false)
+  const build = useRef<((id: number) => Promise<void>) | null>(null)
+
   const cellOf = (id: number) => [...CELLS, ...WASTE_CELLS].find((k) => at[k] === id)
   const wasteIds = WASTE_CELLS.flatMap((k) => (at[k] !== undefined ? [at[k]!] : []))
-  const [over, setOver] = useState<Cell | null>(null)
-  /** 끌어다 놓기: 칸 위에 놓으면 그 칸으로 옮긴다 (클릭으로 집고 놓기와 같다) */
-  const dropProps = (cell: Cell) => ({
-    onDragOver: (e: React.DragEvent) => {
-      e.preventDefault()
-      setOver(cell)
-    },
-    onDragLeave: () => setOver((o) => (o === cell ? null : o)),
-    onDrop: (e: React.DragEvent) => {
-      e.preventDefault()
-      setOver(null)
-      const id = Number(e.dataTransfer.getData('text/plain').replace('build:', ''))
-      if (hand.some((c) => c.id === id)) put(id, cell)
-    },
-  })
-  const dragProps = (id: number) => ({
-    draggable: true,
-    onDragStart: (e: React.DragEvent) => {
-      e.dataTransfer.setData('text/plain', `build:${id}`)
-      e.dataTransfer.effectAllowed = 'move'
-    },
-  })
-  const card = (id: number | undefined) => hand.find((c) => c.id === id)
   const placedCount = CELLS.filter((k) => at[k] !== undefined).length
-  // 사방(최대 4칸)을 먼저 채워야 한다: 추가 타일 칸은 십자가 다 찬 뒤에만 쓴다
+  // 사방(최대 4칸)을 먼저 채워야 한다: 추가 칸은 십자가 다 찬 뒤에만 쓴다
   const sidesFilled = SIDES.filter((k) => at[k] !== undefined).length
   const valid = at.city !== undefined && placedCount === hand.length && sidesFilled === Math.min(SIDES.length, hand.length - 1)
 
@@ -74,105 +69,113 @@ export function CityBuilder({ hand, player, label, onBuild, extra, wasteland }: 
     const from = cellOf(id)
     const there = next[cell]
     next[cell] = id
-    if (from) {
+    if (from && from !== cell) {
       if (there !== undefined) next[from] = there
       else delete next[from]
     }
     setAt(next)
     setHeld(null)
   }
-  const clickCell = (cell: Cell) => {
-    if (held !== null) put(held, cell)
-    else if (at[cell] !== undefined) setHeld(at[cell]!)
+  const tap = (id: number) => {
+    if (held === null) setHeld(id)
+    else if (held === id) setHeld(null)
+    else put(held, cellOf(id)!)
   }
 
-  const renderCell = (cell: Cell) => {
-    const c = card(at[cell])
-    const cls = `build-cell${held !== null ? ' target' : ''}${c && held === c.id ? ' held' : ''}${over === cell ? ' drop-over' : ''}`
-    return (
-      <div className={`c-${cell === 'city' ? 'c' : isWaste(cell) ? 'waste' : cell.toLowerCase()}`} {...dropProps(cell)}>
-        {c ? (
-          <div className={cls} {...dragProps(c.id)}>
-            <TileView card={c} player={player} selected={held === c.id} badge={{ city: cell === 'city' }} onClick={() => clickCell(cell)} hint={`${cellLabel(cell)} — 눌러서 집기/놓기`} />
-            <small className="cell-label">{cellLabel(cell)}</small>
-          </div>
-        ) : (
-          <div className="build-cell">
-            <button type="button" className={`tile empty ${cls}`} onClick={() => clickCell(cell)}>
-              {held !== null ? '여기에 놓기' : isWaste(cell) ? '바꿀 타일을 여기로 끌어다 놓으세요' : '비어 있음'}
-            </button>
-            <small className="cell-label">{cellLabel(cell)}</small>
-          </div>
-        )}
-      </div>
-    )
+  // 불모지 칸은 채운 칸 + 빈 칸 하나만 보인다 (하나 넣으면 다음 칸이 열린다)
+  const wasteShown = wasteland ? WASTE_CELLS.filter((k) => at[k] !== undefined || k === WASTE_CELLS.find((x) => at[x] === undefined)) : []
+  const slotKey = [...CELLS, ...wasteShown].join(',')
+  const slots = useMemo<BuildSlot[]>(() => {
+    const keys = slotKey.split(',') as Cell[]
+    const extras = keys.filter((k) => k.startsWith('x'))
+    const wastes = keys.filter(isWaste)
+    return keys.map((k): BuildSlot => {
+      // 이름표: 도시는 가운데 타일 위에 떠 있고, 추가·불모지는 줄마다 하나씩 (사방 칸은 이름표 없이)
+      if (k === 'city') return { key: k, x: 0, z: 0, kind: 'city', label: '도시', icon: cityIcon, labelAt: [0, 0.62, 0.12] }
+      if (k.startsWith('x')) {
+        const i = extras.indexOf(k)
+        return { key: k, x: (i - (extras.length - 1) / 2) * GAP, z: GAP * 2.25, kind: 'extra', label: i === 0 ? '＋ 추가 (영토로 붙음)' : undefined, labelAt: [((extras.length - 1) / 2) * GAP, 0, 0.62] }
+      }
+      const wi = wastes.indexOf(k)
+      if (isWaste(k)) return { key: k, x: GAP * 2.55, z: -GAP + wi * GAP, kind: 'waste', label: wi === 0 ? '♻ 불모지' : undefined, labelAt: [0, 0, -0.62] }
+      const [x, z] = SIDE_POS[k as Side]
+      return { key: k, x, z, kind: 'side' }
+    })
+  }, [slotKey])
+
+  const doBuild = async () => {
+    if (!valid || building) return
+    const sideTiles: Partial<Record<Side, number>> = {}
+    for (const s of SIDES) if (at[s] !== undefined) sideTiles[s] = at[s]
+    setBuilding(true)
+    setHeld(null)
+    await build.current?.(at.city!)
+    onBuild(at.city!, sideTiles)
   }
+
+  const heldCard = hand.find((c) => c.id === held)
+  const info = hover ?? heldCard ?? null
 
   return (
-    <div className="panel">
+    <div className="panel city-builder">
       <h3>{label}</h3>
-      <small className="muted build-guide">타일을 눌러 집은 뒤 다른 칸을 누르면 자리가 바뀝니다. 도시를 세울 타일은 중앙에 놓으세요.</small>
-      <div className="row build-row">
-        <div className={`cross${wasteland ? ' with-waste' : ''}`}>
-          {CELLS.filter((k) => !k.startsWith('x')).map((k) => <div key={k} style={{ display: 'contents' }}>{renderCell(k)}</div>)}
-          {wasteland && (
-            <div className="wasteland-area">
-              <div className="wasteland-cell">
-                <div className="wasteland-pair">
-                  {/* 채운 칸 + 빈 칸 하나만 보인다 (바꿀 타일을 하나 넣으면 다음 칸이 열린다) */}
-                  {WASTE_CELLS.filter((k) => at[k] !== undefined || k === WASTE_CELLS.find((x) => at[x] === undefined)).map((k) => (
-                    <div key={k}>{renderCell(k)}</div>
-                  ))}
-                </div>
-                <ConfirmButton className="" disabled={!wasteIds.length} warn={wasteland.warn} onClick={() => wasteIds.length && wasteland.onDiscard(wasteIds)}>
-                  불모지 탈출{wasteIds.length ? ` (${wasteIds.length}장)` : ''}
-                </ConfirmButton>
-                <small className="muted waste-note">
-                  <span>넣은 타일을 모두 버리고 같은 수만큼 새로 뽑습니다.</span> <span>이번 차례는 끝납니다.</span>
-                </small>
-              </div>
-            </div>
-          )}
-        </div>
-        {hand.length > 5 && (
-          <div className="extra-cells">
-            <small className="muted">추가 타일 {hand.length - 5}장 — 십자(5칸)에 놓지 않은 타일은 영토로 붙습니다</small>
-            <div className="row">{CELLS.filter((k) => k.startsWith('x')).map((k) => <div key={k}>{renderCell(k)}</div>)}</div>
-          </div>
-        )}
+      <div className="build3d-wrap">
+        <Suspense fallback={<div className="build3d build3d-loading">3D 불러오는 중…</div>}>
+          <CityStage
+            hand={hand}
+            slots={slots}
+            at={at}
+            held={held}
+            color={PLAYER_COLORS[player.id % PLAYER_COLORS.length]}
+            sound={prefs.sound}
+            onMove={(id, key) => put(id, key as Cell)}
+            onTap={tap}
+            onHover={setHover}
+            bindBuild={(f) => (build.current = f)}
+          />
+        </Suspense>
+        <div className="build3d-tip">{info ? <TileInfo card={info} player={player} city={cellOf(info.id) === 'city'} /> : <span className="muted">✋ 끌어서 자리 바꾸기 · 🏰 가운데 = 도시</span>}</div>
       </div>
-      {/* 집었다는 안내는 칸 줄 밖에 둔다: 칸 줄 안에 두면 십자가 좁아져 불모지 탈출 칸이 움직인다. 줄 높이는 늘 잡아 둔다 */}
-      <p className="muted held-note">
-        {held !== null && (
-          <>
-            <b>{card(held)?.terrains.join('·') || '타일'}</b> 타일을 집었습니다. 놓을 칸을 누르세요.{' '}
-            <button className="link" onClick={() => setHeld(null)}>
-              내려놓기
-            </button>
-          </>
-        )}
-      </p>
+      {wasteland && (
+        <div className="row build3d-waste">
+          <ConfirmButton className="" disabled={!wasteIds.length || building} warn={wasteland.warn} onClick={() => wasteIds.length && wasteland.onDiscard(wasteIds)}>
+            ♻ 불모지 탈출{wasteIds.length ? ` (${wasteIds.length}장)` : ''}
+          </ConfirmButton>
+          <small className="muted">불모지 칸에 넣은 타일을 버리고 같은 수만큼 새로 뽑습니다. 이번 차례는 끝납니다.</small>
+        </div>
+      )}
       {!valid &&
         (wasteIds.length ? (
-          <p className="muted">불모지 탈출 칸에 타일이 있습니다. 불모지 탈출을 누르거나, 도시를 세우려면 타일을 다시 도시 칸으로 옮기세요.</p>
+          <p className="muted">♻ 불모지 칸에 타일이 있습니다. 불모지 탈출을 누르거나, 도시를 세우려면 타일을 십자 칸으로 옮기세요.</p>
         ) : (
           <p className="error">모든 타일을 칸에 놓아야 합니다{hand.length > 5 ? ' (십자 5칸을 먼저 채우세요)' : ''}.</p>
         ))}
       <div className="row">
-        <button
-          className="primary"
-          data-hotkey=""
-          disabled={!valid}
-          onClick={() => {
-            const sideTiles: Partial<Record<Side, number>> = {}
-            for (const s of SIDES) if (at[s] !== undefined) sideTiles[s] = at[s]
-            onBuild(at.city!, sideTiles)
-          }}
-        >
-          이대로 도시 건설
+        <button className="primary build3d-go" data-hotkey="" disabled={!valid || building} onClick={doBuild}>
+          🏰 도시 건설
         </button>
         {extra}
       </div>
     </div>
+  )
+}
+
+const YIELD_KEYS: ResName[] = ['food', 'hammer', 'science', 'gold']
+
+/** 타일 한 장 요약: 지형·자원 이름과 산출 아이콘 */
+function TileInfo({ card, player, city }: { card: TileCard; player: Player; city: boolean }) {
+  const y = tileYield(card, ctxOf(player)) as Partial<Record<ResName, number>>
+  const name = [card.terrains.join('·') || '자연경관', card.resource ? RESOURCES[card.resource]?.name : null, card.wonder ? WONDERS[card.wonder]?.name : null].filter(Boolean).join(' · ')
+  return (
+    <span className="tile-info">
+      {city && <img className="res-icon" src={cityIcon} alt="도시" />}
+      <b>{name}</b>
+      {YIELD_KEYS.filter((k) => (y[k] ?? 0) > 0).map((k) => (
+        <span key={k} className="tile-info-y">
+          <Res name={k} />
+          {y[k]}
+        </span>
+      ))}
+    </span>
   )
 }
