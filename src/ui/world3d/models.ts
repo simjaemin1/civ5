@@ -290,3 +290,41 @@ export function occupyFlag(color: string): THREE.Group {
 
 /** 문명 색 (자리 순서) */
 export const PLAYER_COLORS = ['#d23b3b', '#2f6fd6', '#e0a526', '#2fa05a', '#8b4fc9']
+
+/** 위대한 장군 (금빛 깃대 + 문명 색 깃발) */
+export function generalModel(color: string): THREE.Group {
+  const g = new THREE.Group()
+  g.add(mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.08, 8), mat('#c9a227', { rough: 0.4, metal: 0.5 }), 0.22, BASE_H + 0.04, -0.2))
+  g.add(mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.42, 4), mat('#c9a227', { rough: 0.4, metal: 0.5 }), 0.22, BASE_H + 0.29, -0.2))
+  g.add(mesh(new THREE.OctahedronGeometry(0.035, 0), mat('#ffd54a', { rough: 0.3, metal: 0.6, emissive: '#5a4300' }), 0.22, BASE_H + 0.52, -0.2))
+  g.add(mesh(new THREE.BoxGeometry(0.16, 0.11, 0.01), mat(color, { rough: 0.6 }), 0.31, BASE_H + 0.42, -0.2))
+  return g
+}
+
+/** 타일 테두리 (고를 수 있음·고름·목표 표시). 윗면 바로 위에 네 변을 두른다 */
+export function frameModel(color: string, width = 0.05): THREE.Group {
+  const g = new THREE.Group()
+  const m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95 })
+  const L = TILE + 0.02
+  const y = BASE_H + 0.012
+  for (const [x, z, sx, sz] of [
+    [0, -L / 2, L, width],
+    [0, L / 2, L, width],
+    [-L / 2, 0, width, L],
+    [L / 2, 0, width, L],
+  ] as const) {
+    const o = new THREE.Mesh(new THREE.BoxGeometry(sx, 0.02, sz), m)
+    o.position.set(x, y, z)
+    g.add(o)
+  }
+  g.name = 'frame'
+  return g
+}
+
+/** 누를 수 없는 타일을 어둡게 덮는 판 */
+export function dimModel(): THREE.Mesh {
+  const o = new THREE.Mesh(new THREE.BoxGeometry(TILE + 0.01, BASE_H + 0.02, TILE + 0.01), new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.38, depthWrite: false }))
+  o.position.y = (BASE_H + 0.02) / 2
+  o.name = 'dim'
+  return o
+}

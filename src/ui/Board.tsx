@@ -1,12 +1,13 @@
-import { useState } from 'react'
+import { Suspense, lazy, useState } from 'react'
 import { CityTag } from './icons'
 import { cityGrid } from './cityLayout'
 import type { City, GameState, Player, Side } from '../engine'
 import { civById } from '../engine'
 import { TileView } from './TileView'
+import { usePrefs } from './prefsStore'
 import type { TileBadge } from './TileView'
 
-interface Props {
+export interface BoardProps {
   game: GameState
   player: Player
   /** 일꾼 배치 단계에서 타일 클릭으로 토글 */
@@ -23,8 +24,22 @@ interface Props {
   onCityDrop?: (cityId: number) => void
 }
 
+// 3D 판은 three.js가 커서 켤 때만 불러온다
+const Board3D = lazy(() => import('./world3d/Board3D').then((m) => ({ default: m.Board3D })))
+
+/** 영토 판: 설정에서 3D를 켜면 3D 판, 아니면 2D 판 (둘은 같은 props로 같은 일을 한다) */
+export function Board(props: BoardProps) {
+  const { prefs } = usePrefs()
+  if (!prefs.view3d) return <Board2D {...props} />
+  return (
+    <Suspense fallback={<Board2D {...props} />}>
+      <Board3D {...props} />
+    </Suspense>
+  )
+}
+
 /** 도시를 가운데에 두고 위·아래·왼쪽·오른쪽 타일을 십자로 보여 준다. 나머지 타일은 아래에 나열한다. */
-export function Board(props: Props) {
+export function Board2D(props: BoardProps) {
   const { player } = props
   return (
     <div className="board">
@@ -35,7 +50,7 @@ export function Board(props: Props) {
   )
 }
 
-function CityBoard({ game, player, city, placed, generalPlaced, onTileClick, isDisabled, selectable, selectedTile, cityNote, onCityDrop }: Props & { city: City }) {
+function CityBoard({ game, player, city, placed, generalPlaced, onTileClick, isDisabled, selectable, selectedTile, cityNote, onCityDrop }: BoardProps & { city: City }) {
   const [over, setOver] = useState(false)
   const badgeOf = (t: City['tiles'][number]): TileBadge => ({
     city: t.role === 'city',

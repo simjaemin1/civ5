@@ -8,8 +8,10 @@ export interface Prefs {
   aiSpeed: number
   /** 효과음 (선전포고·새 타일·새 시대·새 정책·새 기술) */
   sound: boolean
+  /** 영토 판을 3D로 보기 (시제품) */
+  view3d: boolean
 }
-export const DEFAULT_PREFS: Prefs = { help: true, autoSkip: false, aiSpeed: 300, sound: true }
+export const DEFAULT_PREFS: Prefs = { help: true, autoSkip: false, aiSpeed: 300, sound: true, view3d: false }
 
 export const PrefsCtx = createContext<{ prefs: Prefs; set: (p: Partial<Prefs>) => void }>({ prefs: DEFAULT_PREFS, set: () => {} })
 

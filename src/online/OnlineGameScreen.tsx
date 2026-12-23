@@ -225,6 +225,9 @@ export function OnlineGameScreen({ online, onExit }: Props) {
             <label title="연구·생산에서 고를 것이 전혀 없으면 자동으로 넘깁니다">
                 <input type="checkbox" checked={prefs.autoSkip} onChange={(e) => setPrefs({ autoSkip: e.target.checked })} /> 할 일 없으면 넘기기
               </label>
+            <label title="영토 판을 3D 지형으로 보여 줍니다 (시제품). 타일을 눌러 일꾼 배치·선전포고도 그대로 할 수 있습니다">
+              <input type="checkbox" checked={prefs.view3d} onChange={(e) => setPrefs({ view3d: e.target.checked })} /> 3D 영토 (시제품)
+            </label>
               {you.host && (
                 <>
                   <button
