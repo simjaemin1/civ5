@@ -29,3 +29,32 @@ describe('3D 지형 시연: 타일 자리', () => {
     for (const x of spots) expect([x.x, x.z]).toEqual([x.gx * CELL, x.gy * CELL])
   })
 })
+
+describe('3D 전체 화면', () => {
+  it('여러 문명의 영토는 섬처럼 떨어져 놓이고 칸이 겹치지 않는다', async () => {
+    const { worldSpots } = await import('../world3d/layout')
+    const s = withCities()
+    const w = worldSpots(s.players)
+    expect(w.centers.size).toBe(2)
+    const cells = w.spots.map((x) => `${Math.round(x.x / CELL)},${Math.round(x.z / CELL)}`)
+    expect(new Set(cells).size).toBe(cells.length)
+    const a = w.spots.filter((x) => x.playerId === 0).map((x) => x.x)
+    const b = w.spots.filter((x) => x.playerId === 1).map((x) => x.x)
+    expect(Math.min(...b)).toBeGreaterThan(Math.max(...a) + CELL) // 섬 사이에 바다가 있다
+  })
+
+  it('지도는 누를 수 있는 판을 먼저 따르고, 그 판이 사라지면 남은 판을 따른다', async () => {
+    const { BoardStore } = await import('../world3d/boardStore')
+    const s = withCities()
+    const store = new BoardStore()
+    const plain = { game: s, player: s.players[1] }
+    const placing = { game: s, player: s.players[0], onTileClick: () => {} }
+    store.set('a', placing)
+    store.set('b', plain)
+    expect(store.active()).toBe(placing)
+    store.remove('a')
+    expect(store.active()).toBe(plain)
+    store.remove('b')
+    expect(store.active()).toBeNull()
+  })
+})

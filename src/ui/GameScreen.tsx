@@ -1,5 +1,5 @@
 import { CityTag } from './icons'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Action, GameState } from '../engine'
 import { RuleError, TURN_PHASES, actorOf, aiStep, apply, civById } from '../engine'
 import { Board } from './Board'
@@ -9,6 +9,8 @@ import { CivPeek, HomeButton } from './CivInspector'
 import { InfoTabs, LogPanel } from './InfoTabs'
 import { SidePanel } from './SidePanel'
 import { usePrefs } from './prefsStore'
+import { BoardStore, WorldBoardCtx } from './world3d/boardStore'
+import { WorldBackdrop } from './world3d/WorldBackdrop'
 import { useGameSounds } from './sounds'
 import { autoSkipAction } from './autoSkip'
 import type { Seat } from './SetupScreen'
@@ -60,6 +62,10 @@ export function GameScreen({ initial, seats, onExit }: Props) {
   const [revealed, setRevealed] = useState('')
   const [autoNote, setAutoNote] = useState('')
   const { prefs, set: setPrefs } = usePrefs()
+  // 3D 전체 화면: 지도가 바탕이 되고 패널은 그 위에 뜬다. 패널 속 판은 지도로 넘어간다
+  const world = prefs.view3d
+  const worldStore = useMemo(() => new BoardStore(), [])
+  const [mapOnly, setMapOnly] = useState(false)
   const speed = prefs.aiSpeed
   const [saveFailed, setSaveFailed] = useState(false)
   // 전투 결과 장면: 아직 확인하지 않은 가장 최근 전투가 있으면 띄운다 (되돌리기·불러오기로 줄어들면 다시 띄우지 않는다)
@@ -251,7 +257,9 @@ export function GameScreen({ initial, seats, onExit }: Props) {
   const showBoard = !over && !curtain && !placingTile && game.phase !== 'setup' && game.phase !== 'place' && game.phase !== 'battle'
 
   return (
-    <div className="game">
+    <WorldBoardCtx.Provider value={world ? worldStore : null}>
+    <div className={`game${world ? ' world-mode' : ''}${world && mapOnly ? ' map-only' : ''}`}>
+      {world && <WorldBackdrop game={game} focusId={peekId ?? player.id} store={worldStore} />}
       {pendingReport && (
         <BattleReportModal
           key={pendingReport.seq}
@@ -293,6 +301,11 @@ export function GameScreen({ initial, seats, onExit }: Props) {
             </span>
           )}
           <InfoTabs game={game} viewer={player.id} />
+          {world && (
+            <button onClick={() => setMapOnly((v) => !v)} title="패널을 접고 3D 지도만 봅니다">
+              {mapOnly ? '📋 패널 보기' : '🗺 지도만 보기'}
+            </button>
+          )}
           <details className="settings">
             <summary>⚙ 설정</summary>
             <div className="settings-menu">
@@ -305,8 +318,8 @@ export function GameScreen({ initial, seats, onExit }: Props) {
             <label title="연구·생산에서 고를 것이 전혀 없으면 자동으로 넘깁니다">
               <input type="checkbox" checked={prefs.autoSkip} onChange={(e) => setPrefs({ autoSkip: e.target.checked })} /> 할 일 없으면 넘기기
             </label>
-            <label title="영토 판을 3D 지형으로 보여 줍니다 (시제품). 타일을 눌러 일꾼 배치·선전포고도 그대로 할 수 있습니다">
-              <input type="checkbox" checked={prefs.view3d} onChange={(e) => setPrefs({ view3d: e.target.checked })} /> 3D 영토 (시제품)
+            <label title="화면 전체를 3D 지도로 바꿉니다 (시제품). 지도에서 타일을 눌러 일꾼 배치·선전포고도 그대로 할 수 있습니다">
+              <input type="checkbox" checked={prefs.view3d} onChange={(e) => setPrefs({ view3d: e.target.checked })} /> 3D 전체 화면 (시제품)
             </label>
             <label>
               AI 속도{' '}
@@ -359,7 +372,8 @@ export function GameScreen({ initial, seats, onExit }: Props) {
         <SidePanel game={game} seats={seats} actor={actor} viewer={viewer} onView={(id) => (id === actor && !actorSeat.ai && TURN_PHASES.includes(game.phase) ? setPeek(null) : setPeek({ id, self: player.id }))} viewing={peekId} onShowBattle={setReplaySeq} />
       </div>
       {picked !== null && <HomeButton onHome={() => setPeek(null)} myTurn={!actorSeat.ai && !over} />}
-      <LogPanel game={game} />
+      {!world && <LogPanel game={game} />}
     </div>
+    </WorldBoardCtx.Provider>
   )
 }
