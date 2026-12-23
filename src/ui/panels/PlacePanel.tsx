@@ -133,6 +133,19 @@ export function PlacePanel({ game, player, dispatch }: PanelProps) {
     setPlaced(next)
   }
 
+  /** 3D 지도에서 올린 일꾼을 다른 타일로 끌어 옮긴다 (옮긴 일꾼은 가장 나중에 올린 일꾼이 된다) */
+  const moveWorker = (fromTile: number, toCityId: number, toTile: number) => {
+    if (!placed.has(fromTile) || placed.has(toTile) || generals.has(toTile)) return
+    const to = player.cities.find((c) => c.id === toCityId)
+    const tile = to?.tiles.find((x) => x.card.id === toTile)
+    if (!to || !tile || tile.role === 'city') return
+    if (tile.occupiedBy !== undefined && tile.occupiedBy !== player.id) return
+    // 다른 도시로 옮기면 그 도시의 일꾼 한도를 본다
+    if (cityOf(fromTile).id !== toCityId && onCityOf(toCityId) >= cap(to)) return
+    save()
+    setPlaced(new Set([...[...placed].filter((id) => id !== fromTile), toTile]))
+  }
+
   // 일꾼 토큰 모음(화면 한쪽): 토큰을 끌어 타일에 놓거나, 올린 토큰을 눌러 가장 나중에 올린 일꾼부터 내린다
   const tray: TrayPlace = {
     free: (cityId) => {
@@ -301,6 +314,7 @@ export function PlacePanel({ game, player, dispatch }: PanelProps) {
         placed={placed}
         generalPlaced={generals}
         onTileClick={toggle}
+        onWorkerMove={moveWorker}
         isDisabled={(_, tileId) => {
           const t = player.cities.flatMap((c) => c.tiles).find((x) => x.card.id === tileId)
           return !!t && t.occupiedBy !== undefined && t.occupiedBy !== player.id

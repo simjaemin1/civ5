@@ -21,7 +21,6 @@ const norm = (s: string) => s.replace(/\s+/g, '')
 export function TechStacks({ player, glow }: { player: Player; glow?: boolean }) {
   const [col, setCol] = useState<number | null>(null)
   const [focus, setFocus] = useState(0)
-  const [laid, setLaid] = useState(false)
   const [q, setQ] = useState('')
   const [found, setFound] = useState<{ tech: TechDef; idx: number; global: number } | null>(null)
   const [missing, setMissing] = useState(false)
@@ -39,7 +38,6 @@ export function TechStacks({ player, glow }: { player: Player; glow?: boolean })
     if (c !== col) {
       setCol(c)
       setFocus(0)
-      setLaid(false)
       setFound(null)
     }
   }
@@ -49,7 +47,7 @@ export function TechStacks({ player, glow }: { player: Player; glow?: boolean })
     closeT.current = window.setTimeout(() => setCol(null), 350)
   }
   const stay = () => clearTimeout(closeT.current)
-  const turn = (d: number) => setFocus((f) => Math.max(0, Math.min(cards.length - 1, f + d)))
+  const turn = (d: number) => setFocus((f) => (cards.length ? (f + d + cards.length) % cards.length : 0))
   const holdEdge = (d: number) => {
     clearInterval(flipT.current)
     turn(d)
@@ -107,7 +105,6 @@ export function TechStacks({ player, glow }: { player: Player; glow?: boolean })
       const t = ALL[i]
       setCol(t.column)
       setFocus(BY_COL.get(t.column)!.indexOf(t))
-      setLaid(true)
       if (k >= 1) {
         searching.current = false
         setFound({ tech: t, idx: BY_COL.get(t.column)!.indexOf(t), global: i })
@@ -140,17 +137,19 @@ export function TechStacks({ player, glow }: { player: Player; glow?: boolean })
           <>
             <div className="tstack-cards">
               {cards.map((t, i) => {
-                const d = i - focus
-                const down = laid && d < 0
+                // 세워 둔 덱: 모든 카드가 똑바로 선 채 80% 넘게 겹쳐 있다. 보는 카드가 맨 앞이고 뒤 카드는 위·오른쪽으로 조금씩만 보인다.
+                // 넘기면 맨 앞 카드를 덱 맨 뒤로 도로 꽂아 넣는다 (뒤로 넘기면 맨 뒤 카드를 앞으로 꺼낸다)
+                const n = cards.length
+                const d = (i - focus + n) % n
                 return (
                   <div
                     key={t.id}
-                    className={`tstack-card${d === 0 ? ' focus' : ''}${down ? ' laid' : ''}`}
+                    className={`tstack-card${d === 0 ? ' focus' : ''}`}
                     style={{
-                      transform: `translateX(calc(-50% + ${d * 96}px)) translateY(${Math.abs(d) * 12 + (down ? 70 : 0)}px) rotate(${d * 7}deg) scale(${d === 0 ? 1 : 0.78})`,
-                      zIndex: 100 - Math.abs(d),
+                      transform: `translateX(${-75 + d * 22}px) translateY(${-d * 14}px)`,
+                      zIndex: 100 - d,
                     }}
-                    onClick={() => d !== 0 && setFocus(i)}
+                    onClick={() => d > 0 && setFocus(i)}
                   >
                     <TechCard tech={t} width={150} state={stateOf(t) === 'owned' ? 'owned' : 'idle'} glow={glow} zoomable={d === 0} />
                   </div>

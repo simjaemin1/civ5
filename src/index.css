@@ -1152,10 +1152,11 @@ button.tile.empty.build-cell.target { border-color: var(--accent); color: var(--
   box-shadow: inset 0 2px 12px rgba(0, 0, 0, 0.5);
 }
 .tstack-hint { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 0 20px; text-align: center; color: rgba(255, 255, 255, 0.7); }
-.tstack-cards { position: absolute; left: 50%; top: 14px; width: 0; height: 0; }
-.tstack-card { position: absolute; left: 0; top: 0; transform-origin: 50% 120%; transition: transform 0.18s ease-out, opacity 0.18s; cursor: pointer; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.5)); }
+.tstack-cards { position: absolute; left: 34%; top: 120px; width: 0; height: 0; perspective: 900px; }
+.tstack-card { position: absolute; left: 0; top: 0; transform-origin: 50% 100%; transition: transform 0.22s ease-out, opacity 0.22s; cursor: pointer; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.55)); }
 .tstack-card.focus { cursor: zoom-in; }
-.tstack-card.laid { opacity: 0.4; }
+
+
 .tstack-edge {
   position: absolute;
   top: 0;
@@ -1174,12 +1175,11 @@ button.tile.empty.build-cell.target { border-color: var(--accent); color: var(--
 .tstack-edge:hover { color: #fff; }
 .tstack-info {
   position: absolute;
-  left: 50%;
-  bottom: 8px;
+  right: 3%;
+  top: 22px;
   z-index: 210;
-  transform: translateX(-50%);
-  width: min(520px, 76%);
-  padding: 6px 12px;
+  width: min(330px, 34%);
+  padding: 8px 12px;
   color: #fff;
   background: rgba(10, 14, 20, 0.85);
   border: 1px solid rgba(255, 214, 120, 0.5);
@@ -1210,5 +1210,39 @@ button.tile.empty.build-cell.target { border-color: var(--accent); color: var(--
 .tstack-count { font-size: 11px; color: var(--muted, #776); }
 @media (max-width: 600px) {
   .tstacks { min-width: 0; }
+  .tstack-cards { left: 50%; }
+  .tstack-info { left: 4%; right: 4%; top: auto; bottom: 6px; width: auto; }
   .tstack-fan { height: 300px; }
 }
+/* 자원 설명 안의 식량·망치·금·과학 기호 (우리 기호 그림) */
+.res-tip .res-tip-line { display: flex; align-items: center; flex-wrap: nowrap; gap: 3px; white-space: nowrap; }
+.res-tip .res-tip-line b { display: inline-flex; align-items: center; gap: 1px; }
+.res-tip .res-icon { width: 18px; height: 18px; vertical-align: middle; }
+
+/* 3D 화면의 도시 건설: 무대가 화면 전체 (작은 창 안에서 끌지 않게), 제목은 왼쪽 위, 버튼은 아래 가운데 */
+body.build-full .world-mode .main { display: none; }
+.city-builder.full { position: fixed; inset: 0; z-index: 1; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.city-builder.full .build3d-wrap { position: absolute; inset: 0; margin: 0; }
+.city-builder.full .build3d { height: 100%; border-radius: 0; box-shadow: none; }
+.city-builder.full > h3 { position: absolute; z-index: 4; left: 16px; top: 96px; margin: 0; padding: 6px 14px; color: #f6ead0; background: rgba(12, 22, 32, 0.78); border: 1px solid rgba(226, 191, 107, 0.55); border-radius: 10px; }
+.city-builder.full .build3d-tip { top: 96px; font-size: 15px; }
+.city-builder.full .cb-controls { position: absolute; z-index: 4; left: 50%; bottom: 22px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: calc(100vw - 24px); padding: 10px 16px; background: color-mix(in srgb, var(--panel) 92%, transparent); border: 2px solid var(--accent); border-radius: 12px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4); }
+.city-builder.full .cb-controls p { margin: 0; }
+.city-builder.full .build3d-go { font-size: 18px; padding: 8px 26px; }
+@media (max-width: 600px) {
+  body.build-full .world-mode .side { display: none; }
+  .city-builder.full > h3 { top: auto; bottom: calc(100% - 150px); font-size: 14px; }
+  .city-builder.full .build3d-tip { top: 150px; white-space: normal; }
+  .city-builder.full .cb-controls { bottom: 10px; padding: 8px 10px; }
+}
+.res-glyph { height: 1em; width: auto; vertical-align: -0.12em; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.5)); }
+.tile-yield .ty-res .res-glyph { height: 22px; }
+body.build-full .world-mode .side { margin-left: auto; }
+/* 산출 배지는 모형 감상을 가리지 않게 언제나 반투명 (사용자 요청). 일꾼이 올라간 타일은 테두리로만 구분, 마우스를 올리면 또렷하게 */
+.tile-yield { opacity: 0.5; background: linear-gradient(180deg, rgba(40, 34, 26, 0.45), rgba(20, 16, 12, 0.45)); box-shadow: none; }
+.tile-yield.worked { opacity: 0.5; filter: none; background: linear-gradient(180deg, rgba(60, 46, 24, 0.5), rgba(30, 22, 10, 0.5)); }
+.build3d .build-yield { opacity: 0.5; }
+.tile-yield:hover, .tile-yield:has(.ty-res:hover), .tile-yield:has(.ty-res.open) { opacity: 1; }
+.tile-yield.hot, .build3d .build-yield.hot { opacity: 1; filter: none; background: linear-gradient(180deg, rgba(40, 34, 26, 0.85), rgba(20, 16, 12, 0.85)); }
+/* 지도에서 끌고 있는 일꾼 */
+.worker-ghost { position: fixed; left: 0; top: 0; z-index: 90; width: 64px; height: 64px; pointer-events: none; filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.5)); }

@@ -98,6 +98,10 @@ export class WorldScene {
   private viewing: number | undefined
   /** 누를 수 있는 타일을 눌렀을 때 */
   onTileClick: ((cityId: number, tileId: number, playerId: number) => void) | null = null
+  /** 타일에 올린 일꾼 모형을 끌어 다른 타일로 옮긴다 (일꾼 배치 중) */
+  onWorkerMove: ((playerId: number, fromTile: number, toCityId: number, toTile: number) => void) | null = null
+  /** 끌고 있는 일꾼 (손가락·마우스를 따라다니는 토큰 그림) */
+  private wdrag: { spot: TileSpot; x: number; y: number; ghost: HTMLImageElement | null } | null = null
   /** 도시마다 따라다니는 HTML 이름표 ("문명 id:도시 id" → 요소). 매 프레임 도시 위로 옮긴다 */
   readonly cityLabels = new Map<string, HTMLElement>()
   /** 타일별 산출 배지 (키 = "문명id:타일id"): 타일 위에 떠서 늘 카메라를 본다 */
@@ -159,6 +163,7 @@ export class WorldScene {
     el.addEventListener('pointerleave', this.onLeave)
     el.addEventListener('pointerdown', this.onDown)
     el.addEventListener('pointerup', this.onUp)
+    el.addEventListener('pointercancel', this.onCancel)
     this.loop()
   }
 
@@ -168,17 +173,65 @@ export class WorldScene {
     const r = this.renderer.domElement.getBoundingClientRect()
     this.pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1)
   }
-  private onPointer = (e: PointerEvent) => this.setPointer(e)
+  private onPointer = (e: PointerEvent) => {
+    this.setPointer(e)
+    const g = this.wdrag
+    if (!g) return
+    if (!g.ghost && Math.hypot(e.clientX - g.x, e.clientY - g.y) > CLICK_SLOP) {
+      // 일꾼을 집어 든다: 지도 끌기를 멈추고 토큰 그림이 손을 따라온다
+      const img = document.createElement('img')
+      img.className = 'worker-ghost'
+      img.alt = ''
+      void import('./workerToken').then((m) => m.workerTokenImage()).then((url) => (img.src = url))
+      document.body.appendChild(img)
+      g.ghost = img
+    }
+    if (g.ghost) {
+      g.ghost.style.transform = `translate(${e.clientX}px, ${e.clientY}px) translate(-50%, -60%)`
+      const t = this.pick()
+      this.setHover(t && t !== g.spot && this.canClick(t) ? t : null)
+    }
+  }
+  private onCancel = () => {
+    this.endWorkerDrag()
+    this.setHover(null)
+  }
+  private endWorkerDrag() {
+    this.wdrag?.ghost?.remove()
+    this.wdrag = null
+    this.controls.enabled = true
+  }
   private onLeave = () => {
     this.pointer.set(9, 9)
     this.setHover(null)
   }
   private onDown = (e: PointerEvent) => {
     this.down = { x: e.clientX, y: e.clientY }
+    if (e.button !== 0 || !this.onWorkerMove) return
+    // 일꾼이 올라간 내 타일을 누르면 그 일꾼을 끌 수 있다 (조금 움직이면 집어 든다, 그냥 떼면 지금처럼 내리기)
+    this.setPointer(e)
+    const s = this.pick()
+    const inp = s ? this.inputs.get(s.playerId) : undefined
+    if (s && inp?.placed?.has(s.tile.card.id) && this.canClick(s)) {
+      this.wdrag = { spot: s, x: e.clientX, y: e.clientY, ghost: null }
+      this.controls.enabled = false
+      this.renderer.domElement.setPointerCapture(e.pointerId)
+    }
   }
   private onUp = (e: PointerEvent) => {
     const d = this.down
     this.down = null
+    const g = this.wdrag
+    if (g) {
+      this.endWorkerDrag()
+      if (g.ghost) {
+        this.setPointer(e)
+        const t = this.pick()
+        this.setHover(null)
+        if (t && t !== g.spot && t.playerId === g.spot.playerId && this.canClick(t)) this.onWorkerMove?.(g.spot.playerId, g.spot.tile.card.id, t.cityId, t.tile.card.id)
+        return
+      }
+    }
     if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > CLICK_SLOP) return
     this.setPointer(e)
     const spot = this.pick()
@@ -314,22 +367,17 @@ export class WorldScene {
     this.flyTo()
   }
 
-  /** 카메라를 지금 볼 곳 위로 부드럽게 옮긴다 */
+  /** 카메라를 지금 볼 곳 위에 정면으로 바로 놓는다 (날아가며 빙 도는 효과 없이, 사용자 요청) */
   private flyTo() {
     this.follow = true
     const d = this.fitDist / Math.SQRT2
-    this.flight = { from: this.camera.position.clone(), to: new THREE.Vector3(this.camTarget.x, this.camTarget.y + d * 1.05, this.camTarget.z + d), t: 0 }
-    if (this.tiles.size === 0 || this.firstFrame) {
-      // 처음에는 날지 않고 바로 놓는다
-      this.camera.position.copy(this.flight.to)
-      this.controls.target.copy(this.camTarget)
-      this.flight = null
-    }
+    this.camera.position.set(this.camTarget.x, this.camTarget.y + d * 1.05, this.camTarget.z + d)
+    this.controls.target.copy(this.camTarget)
+    this.flight = null
   }
   private flight: { from: THREE.Vector3; to: THREE.Vector3; t: number } | null = null
   /** 카메라가 영토 가운데(camTarget)를 따라가는 중인가 (지도를 끌면 멈춘다) */
   private follow = true
-  private firstFrame = true
 
   private landed(o: TileObj) {
     o.squash = 0
@@ -383,7 +431,6 @@ export class WorldScene {
       this.camera.position.lerpVectors(f.from, f.to, k)
       if (f.t >= 1) this.flight = null
     }
-    this.firstFrame = false
     for (const o of this.tiles.values()) this.step(o, dt, time)
     for (let i = this.dust.length - 1; i >= 0; i--) {
       const d = this.dust[i]
@@ -544,11 +591,15 @@ export class WorldScene {
         el.style.display = 'none'
         continue
       }
+      // 배지가 타일 화면 폭을 넘지 않게 (옆 타일 배지와 겹치지 않게) 줄인다
+      const a = v.set(s.x - CELL * 0.45, 0.62, s.z).project(this.camera).x
+      const c = v.set(s.x + CELL * 0.45, 0.62, s.z).project(this.camera).x
+      const tileW = (Math.abs(c - a) / 2) * w
       v.set(s.x, 0.62, s.z - CELL * 0.18)
       const dist = v.distanceTo(cam)
       v.project(this.camera)
       el.style.display = v.z > 1 ? 'none' : ''
-      const k = Math.max(0.55, Math.min(1.6, 7 / dist))
+      const k = Math.min(Math.max(0.55, Math.min(1.6, 7 / dist)), (tileW * 0.92) / Math.max(1, el.offsetWidth))
       el.style.transform = `translate(${((v.x + 1) / 2) * w}px, ${((1 - v.y) / 2) * h}px) translate(-50%, -100%) scale(${k.toFixed(3)})`
     }
   }
@@ -604,6 +655,9 @@ export class WorldScene {
     const id = s && this.canClick(s) ? s.tile.card.id : null
     this.hoverId = id
     this.renderer.domElement.style.cursor = id !== null ? 'pointer' : ''
+    // 마우스를 올린 타일의 산출 배지만 또렷하게 (평소에는 반투명)
+    const key = s ? `${s.playerId}:${s.tile.card.id}` : null
+    for (const [k, el] of this.tileLabels) el.classList.toggle('hot', k === key)
     this.onHover?.(s)
   }
 
@@ -625,6 +679,8 @@ export class WorldScene {
     el.removeEventListener('pointerleave', this.onLeave)
     el.removeEventListener('pointerdown', this.onDown)
     el.removeEventListener('pointerup', this.onUp)
+    el.removeEventListener('pointercancel', this.onCancel)
+    this.endWorkerDrag()
     for (const o of this.tiles.values()) this.disposeTile(o)
     this.controls.dispose()
     this.renderer.dispose()

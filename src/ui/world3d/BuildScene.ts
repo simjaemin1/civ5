@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import type { TileCard, Yield } from '../../engine'
 import { RES_NAME, RES_URL } from '../resUrls'
-import { RESOURCE_ICON, resourceTip } from '../resourceIcons'
+import { fillResourceTip, putResourceIcon } from '../resourceIcons'
 import { WONDERS } from '../../engine'
 import { cityModel, terrainModel, TILE } from './models'
 import { preloadParts } from './parts'
@@ -283,10 +283,13 @@ export class BuildScene {
     const vfov = (this.camera.fov * Math.PI) / 180
     const hfov = 2 * Math.atan(Math.tan(vfov / 2) * this.camera.aspect)
     // 비스듬히 보므로 깊이는 조금 줄여 잡는다
-    const dist = Math.max(w / 2 / Math.tan(hfov / 2), (d * 1.0) / 2 / Math.tan(vfov / 2)) + 0.5
+    // 화면 전체 무대(3D 화면)에서는 위 제목줄·아래 버튼·옆 패널을 빼고 남는 가운데에 들어가도록 조금 물러나 잡는다
+    const full = !!this.host.closest('.city-builder.full')
+    const fill = full ? 0.8 : 1
+    const dist = Math.max(w / 2 / Math.tan(hfov / 2), (d * 1.0) / 2 / Math.tan(vfov / 2)) / fill + 0.5
     const tilt = 0.95 // 내려다보는 각도 (라디안, 0 = 수평)
     this.camera.position.set(cx, Math.sin(tilt) * dist, cz + Math.cos(tilt) * dist)
-    this.camera.lookAt(cx, 0, cz - 0.12) // 위쪽 설명 띠에 가리지 않게 조금 내려 그린다
+    this.camera.lookAt(cx, 0, cz + (full ? TILE * 0.35 : -0.12)) // 위쪽 설명 띠·아래 버튼에 가리지 않게
   }
 
   // ───────── 끌기 ─────────
@@ -334,14 +337,14 @@ export class BuildScene {
     if (!o || o.drop) return
     this.drag = { id: o.card.id, pointerId: e.pointerId, start: { x: e.clientX, y: e.clientY }, moved: false }
     this.renderer.domElement.setPointerCapture(e.pointerId)
-    this.onHover?.(o.card)
+    this.hot(o.card)
   }
 
   private onMovePtr = (e: PointerEvent) => {
     this.setPointer(e)
     const d = this.drag
     if (!d) {
-      if (e.pointerType === 'mouse') this.onHover?.(this.pickTile()?.card ?? null)
+      if (e.pointerType === 'mouse') this.hot(this.pickTile()?.card ?? null)
       return
     }
     if (d.pointerId !== e.pointerId) return
@@ -363,7 +366,7 @@ export class BuildScene {
     this.overSlot = null
     if (!d.moved) this.onTap?.(d.id)
     else if (slot) this.onMove?.(d.id, slot)
-    if (e.pointerType !== 'mouse') this.onHover?.(null)
+    if (e.pointerType !== 'mouse') this.hot(null)
   }
 
   private onCancel = () => {
@@ -372,7 +375,7 @@ export class BuildScene {
   }
 
   private onLeave = (e: PointerEvent) => {
-    if (!this.drag && e.pointerType === 'mouse') this.onHover?.(null)
+    if (!this.drag && e.pointerType === 'mouse') this.hot(null)
   }
 
   // ───────── 매 프레임 ─────────
@@ -465,6 +468,12 @@ export class BuildScene {
     }
   }
 
+  /** 마우스를 올린(집은) 타일: 설명을 띄우고 그 타일 산출 배지만 또렷하게 한다 (평소에는 반투명) */
+  private hot(card: TileCard | null) {
+    for (const [id, b] of this.badges) b.classList.toggle('hot', id === card?.id)
+    this.onHover?.(card)
+  }
+
   /** 칸 이름표를 정한 자리(기본: 칸 앞쪽 가장자리)에 붙인다. 타일 산출 배지는 타일을 따라다닌다 */
   private placeLabels() {
     const w = this.host.clientWidth
@@ -474,8 +483,13 @@ export class BuildScene {
       const o = this.tiles.get(id)
       if (!o) continue
       const p = o.group.position
-      v.set(p.x, p.y + 0.42, p.z - TILE * 0.2).project(this.camera)
-      b.style.transform = `translate(${((v.x + 1) / 2) * w}px, ${((1 - v.y) / 2) * h}px) translate(-50%, -100%)`
+      // 배지가 타일 화면 폭을 넘지 않게 줄인다 (옆 타일 배지·도시 이름표와 겹치지 않게)
+      const a = v.set(p.x - TILE * 0.5, p.y + 0.3, p.z).project(this.camera).x
+      const c = v.set(p.x + TILE * 0.5, p.y + 0.3, p.z).project(this.camera).x
+      const tileW = (Math.abs(c - a) / 2) * w
+      const k = Math.min(1, (tileW * 0.86) / Math.max(1, b.offsetWidth))
+      v.set(p.x, p.y + 0.3, p.z - TILE * 0.22).project(this.camera)
+      b.style.transform = `translate(${((v.x + 1) / 2) * w}px, ${((1 - v.y) / 2) * h}px) translate(-50%, -50%) scale(${k.toFixed(3)})`
     }
     for (const s of this.slots) {
       const o = this.slotObjs.get(s.key)
@@ -500,14 +514,10 @@ function yieldBadge(y: Yield | undefined, card: TileCard, techs: readonly string
   if (card.resource) {
     const r = document.createElement('span')
     r.className = 'ty ty-res'
-    r.textContent = RESOURCE_ICON[card.resource] ?? '◆'
+    putResourceIcon(r, card.resource)
     const tip = document.createElement('span')
     tip.className = 'res-tip'
-    for (const line of resourceTip(card.resource, techs)) {
-      const l = document.createElement('span')
-      l.textContent = line
-      tip.appendChild(l)
-    }
+    fillResourceTip(tip, card.resource, techs)
     r.appendChild(tip)
     r.addEventListener('pointerdown', (e) => e.stopPropagation())
     r.addEventListener('click', () => r.classList.toggle('open'))
