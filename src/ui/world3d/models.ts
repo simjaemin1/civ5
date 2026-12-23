@@ -541,13 +541,16 @@ export function mineModel(card: TileCard): THREE.Group {
   const onTop = y > BASE_H
   // 석탄(산업화)은 공장, 알루미늄(전기)은 연구소, 우라늄(원자론)은 드럼통, 나머지는 광산 본부
   const building: PartName | null = card.resource === 'coal' ? 'factory' : card.resource === 'aluminum' ? 'lab' : card.resource === 'uranium' ? null : 'mine'
-  if (building) g.add(at(part(building, onTop ? 0.6 : 0.72), 0.03, y - 0.005, -0.05))
+  // 개발 모형은 자원이 있던 가운데 자리만 대신한다 (사용자 요청): 숲·정글이면 테두리 나무를 덮지 않게 가운데 빈자리에 맞춰 작게
+  const wooded = card.terrains.includes('숲') || card.terrains.includes('정글')
+  const size = wooded ? 0.44 : onTop ? 0.6 : 0.72
+  if (building) g.add(at(part(building, size), wooded ? 0 : 0.03, y - 0.005, wooded ? 0 : -0.05))
   else uraniumDrums(g, y)
   const o = ORE_COLOR[card.resource ?? ''] ?? { color: '#888888' }
   const m = mat(o.color, { rough: o.gem ? 0.15 : 0.5, metal: o.metal ?? 0, emissive: o.emissive })
   // 오른쪽 앞에 캐낸 원석 무더기 (어떤 광물인지 알아보게)
-  const px = 0.24
-  const pz = 0.24
+  const px = wooded ? 0.15 : 0.24
+  const pz = wooded ? 0.15 : 0.24
   const py = BASE_H + (card.terrains.includes('산') ? hillH(px, pz, FOOT_H) : onTop ? hillH(px, pz) : 0) // 언덕·산은 기슭 경사면 위
   for (let i = 0; i < 9; i++) {
     const a = i * 2.4
