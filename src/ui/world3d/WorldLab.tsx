@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import { RESOURCES, WONDERS, aiStep, civById, createGame, ctxOf, gainCulture, tileYield } from '../../engine'
+import { aiStep, civById, createGame, gainCulture } from '../../engine'
 import type { GameState } from '../../engine'
 import { flushPendingTiles } from '../../engine/core'
+import { describeSpot } from './describe'
 import type { TileSpot } from './layout'
 import { PLAYER_COLORS } from './models'
 import { WorldScene } from './WorldScene'
 
 const CIVS = ['korea', 'egypt', 'russia']
-const YIELD_LABEL: Record<string, string> = { food: '식량', hammer: '망치', science: '과학', gold: '금' }
 
 /** AI로 모든 문명이 도시를 세울 때까지 진행한 새 게임 */
 function newGame(seed: number): GameState {
@@ -58,27 +58,12 @@ export function WorldLab({ onBack }: { onBack: () => void }) {
     const w = scene.current
     if (!w) return
     w.sound = sound
-    w.sync(game.players[pid], game.players)
+    w.sync({ player: game.players[pid], players: game.players })
   }, [game, pid, sound])
 
   const p = game.players[pid]
   const tiles = p.cities.reduce((n, c) => n + c.tiles.length, 0)
-  const hoverText = (() => {
-    if (!hover) return null
-    const card = hover.tile.card
-    const y = tileYield(card, ctxOf(p))
-    const parts = [
-      card.terrains.join('·') || '자연경관',
-      card.resource ? RESOURCES[card.resource]?.name : null,
-      card.wonder ? WONDERS[card.wonder]?.name : null,
-      hover.tile.role === 'city' ? '도시' : null,
-    ].filter(Boolean)
-    const yields = Object.entries(y)
-      .filter(([, v]) => v > 0)
-      .map(([k, v]) => `${YIELD_LABEL[k]} ${v}`)
-      .join(' · ')
-    return `${parts.join(' / ')}${yields ? ` — ${yields}` : ''}`
-  })()
+  const hoverText = hover ? describeSpot(hover, p) : null
 
   return (
     <div className="lab world-lab">

@@ -1,15 +1,34 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import type { Player } from '../../engine'
+import type { Declaration, Player } from '../../engine'
 import { playerSpots, spotsCenter } from './layout'
 import type { TileSpot } from './layout'
-import { PLAYER_COLORS, cityModel, occupyFlag, terrainModel, workerModel } from './models'
+import { PLAYER_COLORS, cityModel, dimModel, frameModel, generalModel, occupyFlag, terrainModel, workerModel } from './models'
 import { thud } from './thud'
 
 const DROP_FROM = 7
 const GRAVITY = 32
 /** 새 타일 여러 장이 한꺼번에 생기면 이 간격으로 차례차례 떨어진다 (초) */
 const STAGGER = 0.28
+/** 누른 뒤 이만큼(px) 넘게 끌면 카메라 돌리기로 보고 누름으로 치지 않는다 */
+const CLICK_SLOP = 6
+
+/** 타일 표시 상태: 고를 수 있음(금색), 고름(초록, 살짝 들림), 누를 수 없음(어둡게) */
+export type TileMark = 'selectable' | 'selected' | 'disabled' | null
+
+/** 장면에 넘기는 한 문명의 영토와 표시 */
+export interface Territory {
+  player: Player
+  players: Player[]
+  /** 있으면 이 타일들에 일꾼을 그린다 (일꾼 배치 중). 없으면 상태의 일꾼 그대로 */
+  placed?: Set<number>
+  generalPlaced?: Set<number>
+  /** 이 영토를 노리는 선전포고 (목표 타일에 빨간 테두리) */
+  declarations?: Declaration[]
+  mark?: (cityId: number, tileId: number) => TileMark
+  /** 누를 수 있는 타일인지 (없으면 아무것도 누를 수 없다) */
+  clickable?: (cityId: number, tileId: number) => boolean
+}
 
 interface TileObj {
   id: number
@@ -20,7 +39,11 @@ interface TileObj {
   squash?: number
   /** 사라지는 중 (원자폭탄 등) */
   vanish?: number
+  /** 일꾼·장군·깃발·테두리처럼 상태에 따라 매번 다시 놓는 것 */
   extras: THREE.Object3D[]
+  /** 고른 타일은 살짝 들어 올린다 */
+  lift: number
+  liftTo: number
 }
 
 interface Dust {
@@ -31,7 +54,7 @@ interface Dust {
 
 /**
  * 한 문명의 영토를 3D로 그린다. sync()로 게임 상태를 넘기면 새로 생긴 타일은 위에서 떨어져 "쿵" 하고 붙는다.
- * React와 분리된 순수 three.js 코드라 나중에 다른 화면(전투·온라인)에서도 그대로 쓴다.
+ * React와 분리된 순수 three.js 코드다. 시연 화면(WorldLab)과 게임 판(Board3D)이 같이 쓴다.
  */
 export class WorldScene {
   readonly renderer: THREE.WebGLRenderer
@@ -46,18 +69,24 @@ export class WorldScene {
   private ro: ResizeObserver
   private raycaster = new THREE.Raycaster()
   private pointer = new THREE.Vector2(9, 9)
+  private down: { x: number; y: number } | null = null
   private spots: TileSpot[] = []
+  private input: Territory | null = null
+  private hoverId: number | null = null
   private dustGeo = new THREE.IcosahedronGeometry(0.05, 0)
   private dustMat = new THREE.MeshStandardMaterial({ color: '#b59a74', roughness: 1, transparent: true })
   private camTarget = new THREE.Vector3()
   /** 영토가 화면에 꽉 차는 카메라 거리 */
   private fitDist = 6
   private playerKey = ''
+  private host: HTMLElement
   sound = true
   /** 마우스가 올라간 타일 (화면에 이름을 띄울 때 쓴다) */
   onHover: ((spot: TileSpot | null) => void) | null = null
-
-  private host: HTMLElement
+  /** 누를 수 있는 타일을 눌렀을 때 */
+  onTileClick: ((cityId: number, tileId: number) => void) | null = null
+  /** 도시마다 따라다니는 HTML 이름표 (도시 id → 요소). 매 프레임 도시 위로 옮긴다 */
+  readonly cityLabels = new Map<number, HTMLElement>()
 
   constructor(host: HTMLElement) {
     this.host = host
@@ -87,13 +116,14 @@ export class WorldScene {
     sun.castShadow = true
     sun.shadow.mapSize.set(2048, 2048)
     const sc = sun.shadow.camera
-    sc.left = -12
-    sc.right = 12
-    sc.top = 12
-    sc.bottom = -12
+    sc.left = -14
+    sc.right = 14
+    sc.top = 14
+    sc.bottom = -14
     sun.shadow.bias = -0.0005
     this.scene.add(sun)
     this.scene.add(sun.target)
+    this.sun = sun
 
     // 바다
     const sea = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshStandardMaterial({ color: '#2f7fb8', roughness: 0.35, metalness: 0.05 }))
@@ -105,18 +135,39 @@ export class WorldScene {
     this.ro = new ResizeObserver(() => this.resize())
     this.ro.observe(host)
     this.resize()
-    this.renderer.domElement.addEventListener('pointermove', this.onPointer)
-    this.renderer.domElement.addEventListener('pointerleave', this.onLeave)
+    const el = this.renderer.domElement
+    el.addEventListener('pointermove', this.onPointer)
+    el.addEventListener('pointerleave', this.onLeave)
+    el.addEventListener('pointerdown', this.onDown)
+    el.addEventListener('pointerup', this.onUp)
     this.loop()
   }
 
-  private onPointer = (e: PointerEvent) => {
+  private sun: THREE.DirectionalLight
+
+  private setPointer(e: PointerEvent) {
     const r = this.renderer.domElement.getBoundingClientRect()
     this.pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1)
   }
+  private onPointer = (e: PointerEvent) => this.setPointer(e)
   private onLeave = () => {
     this.pointer.set(9, 9)
-    this.onHover?.(null)
+    this.setHover(null)
+  }
+  private onDown = (e: PointerEvent) => {
+    this.down = { x: e.clientX, y: e.clientY }
+  }
+  private onUp = (e: PointerEvent) => {
+    const d = this.down
+    this.down = null
+    if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > CLICK_SLOP) return
+    this.setPointer(e)
+    const spot = this.pick()
+    if (spot && this.canClick(spot)) this.onTileClick?.(spot.cityId, spot.tile.card.id)
+  }
+
+  private canClick(s: TileSpot): boolean {
+    return !!this.input?.clickable?.(s.cityId, s.tile.card.id)
   }
 
   private resize() {
@@ -127,14 +178,17 @@ export class WorldScene {
     this.camera.updateProjectionMatrix()
   }
 
-  /** 게임 상태를 화면에 맞춘다. 처음 보는 타일은 떨어뜨리고, 없어진 타일은 줄여서 치운다 */
-  sync(p: Player, players: Player[], opts: { animate?: boolean } = {}) {
-    const animate = opts.animate ?? true
+  /**
+   * 게임 상태를 화면에 맞춘다. 장면에 없던 타일은 떨어뜨리고(isNew가 있으면 그것이 true인 타일만), 없어진 타일은 줄여서 치운다.
+   */
+  sync(t: Territory, opts: { isNew?: (tileId: number) => boolean } = {}) {
+    const p = t.player
+    this.input = t
     const key = `${p.id}`
     const fresh = key !== this.playerKey
     if (fresh) {
       // 다른 문명을 보면 처음부터 다시 그린다
-      for (const t of this.tiles.values()) this.disposeTile(t)
+      for (const o of this.tiles.values()) this.disposeTile(o)
       this.tiles.clear()
       this.playerKey = key
     }
@@ -145,36 +199,57 @@ export class WorldScene {
     for (const s of this.spots) {
       const id = s.tile.card.id
       seen.add(id)
-      let t = this.tiles.get(id)
-      if (!t) {
+      let o = this.tiles.get(id)
+      if (!o) {
         const group = s.tile.role === 'city' ? cityModel(s.tile.card, color) : terrainModel(s.tile.card)
         group.userData.cardId = id
         this.scene.add(group)
-        t = { id, group, extras: [] }
-        if (animate) t.drop = { delay: order++ * STAGGER, y: DROP_FROM, vy: 0, bounced: false }
-        this.tiles.set(id, t)
+        o = { id, group, extras: [], lift: 0, liftTo: 0 }
+        if (opts.isNew ? opts.isNew(id) : true) o.drop = { delay: order++ * STAGGER, y: DROP_FROM, vy: 0, bounced: false }
+        this.tiles.set(id, o)
       }
-      t.group.position.x = s.x
-      t.group.position.z = s.z
-      if (!t.drop) t.group.position.y = 0
-      // 일꾼·점령 깃발은 매번 새로 놓는다
-      for (const e of t.extras) t.group.remove(e)
-      t.extras = []
-      const city = p.cities.find((c) => c.id === s.cityId)
-      if (city?.placed.includes(id)) t.extras.push(workerModel(color))
-      if (s.tile.occupiedBy !== undefined && s.tile.occupiedBy !== p.id) {
-        t.extras.push(occupyFlag(PLAYER_COLORS[players[s.tile.occupiedBy]?.id % PLAYER_COLORS.length] ?? '#333'))
-      }
-      for (const e of t.extras) t.group.add(e)
+      o.group.position.x = s.x
+      o.group.position.z = s.z
+      this.decorate(o, s, t, color)
     }
-    for (const t of this.tiles.values()) if (!seen.has(t.id) && t.vanish === undefined) t.vanish = 0
+    for (const o of this.tiles.values()) if (!seen.has(o.id) && o.vanish === undefined) o.vanish = 0
     const c = spotsCenter(this.spots)
     this.camTarget.set(c.x, 0, c.z + 0.3)
     const xs = this.spots.map((s) => s.x)
     const zs = this.spots.map((s) => s.z)
     const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs), 2) + 1
     this.fitDist = Math.min(18, Math.max(4.2, span * 1.45))
+    this.sun.position.set(c.x + 6, 10, c.z + 4)
+    this.sun.target.position.set(c.x, 0, c.z)
     if (fresh) this.focus()
+  }
+
+  /** 일꾼·장군·점령 깃발·테두리·어둡게를 상태대로 다시 놓는다 */
+  private decorate(o: TileObj, s: TileSpot, t: Territory, color: string) {
+    for (const e of o.extras) {
+      o.group.remove(e)
+      disposeObj(e)
+    }
+    o.extras = []
+    const id = s.tile.card.id
+    const city = t.player.cities.find((c) => c.id === s.cityId)
+    const occupied = s.tile.occupiedBy !== undefined && s.tile.occupiedBy !== t.player.id
+    const worker = t.placed ? t.placed.has(id) : !occupied && !!city?.placed.includes(id)
+    const general = t.generalPlaced ? t.generalPlaced.has(id) : !!city?.generalPlaced?.includes(id)
+    if (worker) o.extras.push(workerModel(color))
+    if (general) o.extras.push(generalModel(color))
+    if (occupied) {
+      const occ = t.players[s.tile.occupiedBy!]
+      o.extras.push(occupyFlag(PLAYER_COLORS[(occ?.id ?? 0) % PLAYER_COLORS.length]))
+    }
+    const mark = t.mark?.(s.cityId, id) ?? null
+    const targeted = t.declarations?.some((d) => (d.kind === 'retake' ? d.attackerId : d.defenderId) === t.player.id && d.cityId === s.cityId && d.tileId === id)
+    if (mark === 'selected') o.extras.push(frameModel('#3ddc6a', 0.07))
+    else if (mark === 'selectable') o.extras.push(frameModel('#ffd23f', 0.045))
+    else if (targeted) o.extras.push(frameModel('#e53935', 0.06))
+    if (mark === 'disabled') o.extras.push(dimModel())
+    o.liftTo = mark === 'selected' ? 0.12 : 0
+    for (const e of o.extras) o.group.add(e)
   }
 
   /** 카메라를 영토 가운데로 다시 맞춘다 */
@@ -184,15 +259,15 @@ export class WorldScene {
     this.camera.position.set(this.camTarget.x, this.camTarget.y + d * 1.05, this.camTarget.z + d)
   }
 
-  private landed(t: TileObj) {
-    t.squash = 0
+  private landed(o: TileObj) {
+    o.squash = 0
     this.shake = Math.max(this.shake, 0.32)
     if (this.sound) thud()
     // 흙먼지
     for (let i = 0; i < 18; i++) {
       const m = new THREE.Mesh(this.dustGeo, this.dustMat.clone())
       const a = (i / 18) * Math.PI * 2
-      m.position.set(t.group.position.x + Math.cos(a) * 0.5, 0.08, t.group.position.z + Math.sin(a) * 0.5)
+      m.position.set(o.group.position.x + Math.cos(a) * 0.5, 0.08, o.group.position.z + Math.sin(a) * 0.5)
       this.scene.add(m)
       this.dust.push({ mesh: m, vel: new THREE.Vector3(Math.cos(a) * (1 + Math.random()), 0.6 + Math.random() * 0.8, Math.sin(a) * (1 + Math.random())), life: 0.7 })
     }
@@ -202,59 +277,9 @@ export class WorldScene {
     this.raf = requestAnimationFrame(this.loop)
     const dt = Math.min(this.clock.getDelta(), 0.05)
     const time = this.clock.elapsedTime
-    // 카메라가 처음에는 영토를 따라간다
+    // 카메라가 영토 가운데를 따라간다
     this.controls.target.lerp(this.camTarget, 0.04)
-    for (const t of this.tiles.values()) {
-      if (t.drop) {
-        const d = t.drop
-        if (d.delay > 0) {
-          d.delay -= dt
-          t.group.visible = false
-        } else {
-          t.group.visible = true
-          d.vy -= GRAVITY * dt
-          d.y += d.vy * dt
-          if (d.y <= 0) {
-            if (!d.bounced && d.vy < -6) {
-              this.landed(t)
-              d.bounced = true
-              d.y = 0
-              d.vy = -d.vy * 0.18
-            } else {
-              d.y = 0
-              t.drop = undefined
-            }
-          }
-          t.group.position.y = d.y
-        }
-      }
-      if (t.squash !== undefined) {
-        t.squash += dt
-        const k = Math.min(1, t.squash / 0.35)
-        const s = 1 - 0.28 * Math.sin(k * Math.PI) * (1 - k)
-        t.group.scale.set(2 - s, s, 2 - s)
-        if (k >= 1) {
-          t.group.scale.set(1, 1, 1)
-          t.squash = undefined
-        }
-      }
-      if (t.vanish !== undefined) {
-        t.vanish += dt
-        const s = Math.max(0, 1 - t.vanish / 0.4)
-        t.group.scale.setScalar(s)
-        if (s <= 0) {
-          this.disposeTile(t)
-          this.tiles.delete(t.id)
-        }
-      }
-      // 보석·깃발이 살짝 움직인다
-      for (const o of t.group.children) {
-        if (o.name === 'gem') {
-          o.rotation.y = time * 1.5
-          o.position.y = 0.7 + Math.sin(time * 2 + t.id) * 0.03
-        } else if (o.name === 'flag') o.rotation.y = Math.sin(time * 3 + t.id) * 0.25
-      }
-    }
+    for (const o of this.tiles.values()) this.step(o, dt, time)
     for (let i = this.dust.length - 1; i >= 0; i--) {
       const d = this.dust[i]
       d.life -= dt
@@ -279,35 +304,136 @@ export class WorldScene {
     }
     this.hover()
     this.renderer.render(this.scene, this.camera)
+    this.placeLabels()
     if (off) this.camera.position.sub(off)
   }
 
-  private hover() {
-    if (!this.onHover) return
-    if (Math.abs(this.pointer.x) > 1) return
+  /** 타일 하나의 움직임: 낙하 → 튕김 → 눌렸다 펴짐, 고른 타일 들림, 사라짐, 보석·깃발 흔들림 */
+  private step(o: TileObj, dt: number, time: number) {
+    if (o.drop) {
+      const d = o.drop
+      if (d.delay > 0) {
+        d.delay -= dt
+        o.group.visible = false
+      } else {
+        o.group.visible = true
+        d.vy -= GRAVITY * dt
+        d.y += d.vy * dt
+        if (d.y <= 0) {
+          if (!d.bounced && d.vy < -6) {
+            this.landed(o)
+            d.bounced = true
+            d.y = 0
+            d.vy = -d.vy * 0.18
+          } else {
+            d.y = 0
+            o.drop = undefined
+          }
+        }
+      }
+    }
+    o.lift += (o.liftTo - o.lift) * Math.min(1, dt * 12)
+    o.group.position.y = (o.drop ? o.drop.y : 0) + o.lift + (this.hoverId === o.id ? 0.04 : 0)
+    if (o.squash !== undefined) {
+      o.squash += dt
+      const k = Math.min(1, o.squash / 0.35)
+      const s = 1 - 0.28 * Math.sin(k * Math.PI) * (1 - k)
+      o.group.scale.set(2 - s, s, 2 - s)
+      if (k >= 1) {
+        o.group.scale.set(1, 1, 1)
+        o.squash = undefined
+      }
+    }
+    if (o.vanish !== undefined) {
+      o.vanish += dt
+      const s = Math.max(0, 1 - o.vanish / 0.4)
+      o.group.scale.setScalar(s)
+      if (s <= 0) {
+        this.disposeTile(o)
+        this.tiles.delete(o.id)
+      }
+    }
+    for (const c of o.group.children) {
+      if (c.name === 'gem') {
+        c.rotation.y = time * 1.5
+        c.position.y = 0.7 + Math.sin(time * 2 + o.id) * 0.03
+      } else if (c.name === 'flag') c.rotation.y = Math.sin(time * 3 + o.id) * 0.25
+      else if (c.name === 'frame') {
+        const m = (c.children[0] as THREE.Mesh | undefined)?.material as THREE.MeshBasicMaterial | undefined
+        if (m) m.opacity = 0.65 + Math.sin(time * 4) * 0.3
+      }
+    }
+  }
+
+  /** 도시 이름표를 도시 위 화면 좌표로 옮긴다 */
+  private placeLabels() {
+    if (!this.cityLabels.size) return
+    const v = new THREE.Vector3()
+    const w = this.host.clientWidth
+    const h = this.host.clientHeight
+    for (const [cityId, el] of this.cityLabels) {
+      const s = this.spots.find((x) => x.cityId === cityId && x.tile.role === 'city')
+      if (!s) {
+        el.style.display = 'none'
+        continue
+      }
+      v.set(s.x, 1.25, s.z)
+      v.project(this.camera)
+      const behind = v.z > 1
+      el.style.display = behind ? 'none' : ''
+      el.style.transform = `translate(${((v.x + 1) / 2) * w}px, ${((1 - v.y) / 2) * h}px) translate(-50%, -100%)`
+    }
+  }
+
+  private pick(): TileSpot | null {
+    if (Math.abs(this.pointer.x) > 1) return null
     this.raycaster.setFromCamera(this.pointer, this.camera)
     const hit = this.raycaster.intersectObjects([...this.tiles.values()].map((t) => t.group), true)[0]
     let o: THREE.Object3D | null = hit?.object ?? null
     while (o && o.userData.cardId === undefined) o = o.parent
     const id = o?.userData.cardId as number | undefined
-    this.onHover(id === undefined ? null : (this.spots.find((s) => s.tile.card.id === id) ?? null))
+    return id === undefined ? null : (this.spots.find((s) => s.tile.card.id === id) ?? null)
   }
 
-  private disposeTile(t: TileObj) {
-    this.scene.remove(t.group)
-    t.group.traverse((o) => {
-      if (o instanceof THREE.Mesh) o.geometry.dispose()
-    })
+  private setHover(s: TileSpot | null) {
+    const id = s && this.canClick(s) ? s.tile.card.id : null
+    this.hoverId = id
+    this.renderer.domElement.style.cursor = id !== null ? 'pointer' : ''
+    this.onHover?.(s)
+  }
+
+  private hover() {
+    if (Math.abs(this.pointer.x) > 1) return
+    this.setHover(this.pick())
+  }
+
+  private disposeTile(o: TileObj) {
+    this.scene.remove(o.group)
+    disposeObj(o.group)
   }
 
   dispose() {
     cancelAnimationFrame(this.raf)
     this.ro.disconnect()
-    this.renderer.domElement.removeEventListener('pointermove', this.onPointer)
-    this.renderer.domElement.removeEventListener('pointerleave', this.onLeave)
-    for (const t of this.tiles.values()) this.disposeTile(t)
+    const el = this.renderer.domElement
+    el.removeEventListener('pointermove', this.onPointer)
+    el.removeEventListener('pointerleave', this.onLeave)
+    el.removeEventListener('pointerdown', this.onDown)
+    el.removeEventListener('pointerup', this.onUp)
+    for (const o of this.tiles.values()) this.disposeTile(o)
     this.controls.dispose()
     this.renderer.dispose()
-    this.renderer.domElement.remove()
+    // 브라우저마다 WebGL 문맥 수가 정해져 있어 바로 돌려준다 (판이 자주 다시 그려진다)
+    this.renderer.forceContextLoss()
+    el.remove()
   }
+}
+
+/** 모형을 치울 때 GPU 자원을 돌려준다 (지형 재질은 나눠 쓰므로 두고, 테두리·어둡게 재질만 버린다) */
+function disposeObj(root: THREE.Object3D) {
+  root.traverse((x) => {
+    if (!(x instanceof THREE.Mesh)) return
+    x.geometry.dispose()
+    if (x.material instanceof THREE.MeshBasicMaterial) x.material.dispose()
+  })
 }
