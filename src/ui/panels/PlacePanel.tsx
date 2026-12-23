@@ -364,7 +364,7 @@ export function PlacePanel({ game, player, dispatch }: PanelProps) {
         <RecallBox game={game} player={player} dispatch={dispatch} />
         {warHint && <p className="war-hint">⚔ {warHint}</p>}
         <div className="row place-confirm">
-          {preview.ok ? <Forecast y={preview.y} /> : <span className="error">{preview.msg}</span>}
+          {preview.ok ? <Forecast y={preview.y} player={player} skip={preview.skip} /> : <span className="error">{preview.msg}</span>}
           <ConfirmButton className="primary confirm-btn" hotkey disabled={!preview.ok} warn={confirmWarn} onClick={() => dispatch({ type: 'placeWorkers', placements })}>
             배치 확정
           </ConfirmButton>
