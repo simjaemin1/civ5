@@ -1269,16 +1269,17 @@ body.build-full .world-mode .side { margin-left: auto; }
 .scout-worker.live { cursor: grab; animation: scout-wiggle 1.6s ease-in-out infinite; }
 .scout-worker.live:active { cursor: grabbing; }
 @keyframes scout-wiggle { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
-/* 3D 화면 기술 연구: 명령 창 대신 화면 가운데에 기술(기호·이름·병종·불가사의)을 가로로 늘어놓는다 (사용자 요청) */
+/* 3D 화면 기술 연구: 명령 창 대신 화면 왼쪽 세로 창에 기술(기호·이름·병종·불가사의)을 늘어놓는다. 가운데 지도는 가리지 않는다 (사용자 요청) */
 .research-float {
   position: fixed;
-  left: 50%;
-  top: calc(50% + 36px);
-  transform: translate(-50%, -50%);
+  left: 12px;
+  top: 84px;
   z-index: 14;
-  width: max-content;
+  width: 440px;
   max-width: calc(100vw - 24px);
-  max-height: calc(100vh - 120px);
+  max-height: calc(100vh - 190px);
+  transform: translateX(calc(-100% - 24px));
+  transition: transform 0.32s ease;
   overflow: auto;
   margin: 0;
   background: color-mix(in srgb, var(--panel) 90%, transparent);
@@ -1286,11 +1287,13 @@ body.build-full .world-mode .side { margin-left: auto; }
   border-radius: 14px;
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
 }
+.research-float.open { transform: none; }
 .research-float h3 { margin-top: 0; }
 .research-float .cardgrid { flex-wrap: nowrap; overflow-x: auto; justify-content: safe center; padding: 6px 4px 12px; }
 .research-float .cardgrid > * { flex: 0 0 auto; }
 @media (max-width: 600px) {
-  .research-float { top: auto; bottom: 8px; transform: translateX(-50%); max-height: 62vh; padding: 8px; }
+  .research-float { left: 8px; right: 8px; width: auto; top: auto; bottom: 8px; max-height: 55vh; padding: 8px; transform: translateY(110%); }
+  .research-float.open { transform: none; }
 }
 .tech-chips { gap: 8px; }
 .tech-chip {
@@ -1318,6 +1321,13 @@ body.build-full .world-mode .side { margin-left: auto; }
 .tech-chip-cost { font-size: 13px; display: inline-flex; align-items: center; gap: 2px; }
 .tech-chip-cost .res-icon { height: 16px; }
 .tech-chip-unlocks { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; width: 100%; margin-top: 2px; padding-top: 4px; border-top: 1px solid rgba(138, 90, 43, 0.25); }
+.tech-chip-gains { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; width: 100%; margin-top: 2px; padding-top: 4px; border-top: 1px solid rgba(138, 90, 43, 0.25); }
+.tech-chip-gain { display: flex; align-items: center; flex-wrap: wrap; gap: 3px; }
+.tech-chip-gain small { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 800; color: #2e7d32; }
+.tech-chip-gain .gain-y { display: inline-flex; align-items: center; }
+.tech-chip-gain .res-icon { height: 15px; }
+.res-mark { font-size: 17px; line-height: 1; }
+img.res-mark { width: 20px; height: 15px; object-fit: contain; }
 .tech-chip-unlock { display: flex; align-items: center; gap: 4px; }
 .tech-chip-unlock small { font-size: 12px; font-weight: 700; text-align: left; line-height: 1.15; }
 .tech-chip-unlock.wonder small { color: #b23a1e; }
@@ -1342,13 +1352,13 @@ body.build-full .world-mode .side { margin-left: auto; }
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
   pointer-events: none;
 }
-.tech-chip:hover .tech-chip-tip, .tech-chip:focus-visible .tech-chip-tip { display: flex; }
-.research-float:has(.tech-chips) { overflow: visible; }
-.research-float .tech-chips { overflow: visible; flex-wrap: wrap; justify-content: center; max-width: min(1400px, calc(100vw - 60px)); }
+.tech-chip-tip.at { display: flex; position: fixed; left: 0; top: 0; bottom: auto; transform: none; z-index: 60; }
+.research-float .tech-chips { overflow: visible; flex-wrap: wrap; justify-content: flex-start; }
 /* 중요 기술(문자·인쇄기술) 알림 */
 .key-tech-notices { position: fixed; left: 50%; top: 104px; z-index: 9000; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
 .key-tech-notice { padding: 8px 20px; font-weight: 800; font-size: 17px; color: #fff; background: rgba(20, 16, 12, 0.88); border: 1px solid rgba(226, 191, 107, 0.6); border-radius: 18px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4); animation: key-tech 4.2s ease-out forwards; }
 .key-tech-notice.mine { order: -1; padding: 14px 30px; font-size: 22px; color: #3b2306; background: linear-gradient(180deg, #ffe9a8, #e2b84f); border: 2px solid #a8741c; }
+.key-tech-notice.undo { color: #ffe0d6; border-color: rgba(255, 140, 110, 0.6); }
 @keyframes key-tech { 0% { opacity: 0; transform: translateY(-8px) scale(0.96); } 8% { opacity: 1; transform: none; } 85% { opacity: 1; } 100% { opacity: 0; } }
 /* 연구 창: 중요 기술은 설명 글자를 금빛으로 */
 .tech-chip.key { border-color: #d4a52a; background: linear-gradient(180deg, #fff6d6, #f7e3a6); }
@@ -1388,34 +1398,15 @@ body.build-full .world-mode .side { margin-left: auto; }
   .world-step.prev { left: 4px; }
   .world-step.next { right: 4px; }
 }
-/* 3D 화면 생산: 아래 띠(성 고르기·끝내기) + 성을 누르면 뜨는 만들 것 목록 */
-.produce-bar {
-  position: fixed;
-  left: 50%;
-  bottom: 66px;
-  z-index: 14;
-  transform: translateX(-50%);
-  max-width: calc(100vw - 200px);
-  padding: 8px 14px;
-  background: color-mix(in srgb, var(--panel) 92%, transparent);
-  border: 2px solid var(--accent);
-  border-radius: 12px;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
-}
-.produce-bar p { margin: 0 0 6px; }
-.produce-bar .produce-cities { flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; }
-.produce-hint { font-weight: 800; color: #8a5a2b; }
+/* 3D 화면 생산: 연구 창처럼 왼쪽 창이 미끄러져 나와 그 안에서 도시·만들 것을 고른다 (성을 눌러도 그 도시로) */
+.produce-side .produce-cities { flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 6px; }
+.produce-city-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 4px 0; font-weight: 800; white-space: nowrap; }
+.produce-city-head .muted { font-weight: 600; }
+.produce-side .produce-more { margin-top: 8px; }
+.produce-side .produce-more summary { cursor: pointer; font-weight: 800; }
 .threat-line { font-weight: 800; color: #b23a1e; }
-.produce-float h3, .produce-cards h3 { display: flex; align-items: center; gap: 6px; }
-.produce-close { margin-left: auto; padding: 2px 10px; }
-.produce-float { top: calc(50% - 10px); }
-.produce-cards { max-width: min(1100px, calc(100vw - 24px)); }
 .prod-chip.wonder { border-color: #c9a14a; }
 .prod-chip.available { box-shadow: 0 0 0 2px rgba(67, 160, 71, 0.25), 0 0 14px rgba(255, 215, 106, 0.55); }
-@media (max-width: 600px) {
-  .produce-bar { max-width: calc(100vw - 16px); bottom: 56px; padding: 6px 8px; }
-  .produce-hint { display: none; }
-}
 /* 3D 화면: 왼쪽 위 명령 블록에 보일 것이 없으면 아예 그리지 않는다 (사용자 요청) */
 .world-mode .main:not(:has(*)) { display: none; }
 .world-mode .main:not(:has(*)) + .side { margin-left: auto; }
@@ -1429,3 +1420,8 @@ body.build-full .world-mode .side { margin-left: auto; }
 .plan-note { margin: 4px 0 8px; color: #6b4f1d; font-size: 13px; }
 .plan-food { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; }
 .plan-food label { display: flex; align-items: center; gap: 6px; }
+/* 왼쪽 위 명령 블록이 없으면 "예상" 창을 그 자리(왼쪽 위 끝)에 */
+@media (min-width: 761px) {
+  .forecast.floating.corner { left: 16px; transition: left 0.32s ease; }
+  .forecast.floating.corner.pushed { left: 464px; }
+}

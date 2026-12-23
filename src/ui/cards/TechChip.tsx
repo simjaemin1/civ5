@@ -1,11 +1,13 @@
 import type { TechDef } from '../../engine'
-import { MILITARY_CARDS, WONDER_CARDS } from '../../engine'
+import { MILITARY_CARDS, RESOURCES, WONDER_CARDS } from '../../engine'
 import { techCardLines } from '../format'
-import { Res } from '../icons'
+import { Icon, Res } from '../icons'
+import { RESOURCE_ICON, RESOURCE_IMG } from '../resourceIcons'
 import { cardImage } from './cardImages'
 import { Crop } from './cardCrop'
 import { anyUnitImage } from './unitImage'
 import { KEY_TECHS } from '../keyTechs'
+import { ChipTip } from './ChipTip'
 
 interface Props {
   tech: TechDef
@@ -23,14 +25,63 @@ export function TechChip({ tech, state, onClick }: Props) {
   const lines = techCardLines(tech)
   // 중요 기술(문자·인쇄기술): 설명 글자를 금빛으로 눈에 띄게 (사용자 결정)
   const key = tech.id in KEY_TECHS
+  // 얻는 것: 사치 자원(그 타일이 있으면 행복 +1), 산출이 느는 자원, 보유하는 동안 행복 (사용자 요청: 자원 기호 + "행복 +1")
+  const lux = Object.entries(RESOURCES).filter(([, r]) => r.luxuryTech === tech.id)
+  // 같은 보너스(예: 밀·바나나·사슴 식량 +1)는 한 줄로 묶는다
+  const boosts: { ids: [string, string][]; b: { yield: Partial<Record<'food' | 'hammer' | 'gold' | 'science', number>> } }[] = []
+  for (const [id, r] of Object.entries(RESOURCES))
+    for (const b of (r.boosts ?? []).filter((x) => x.tech === tech.id)) {
+      const same = boosts.find((g) => JSON.stringify(g.b.yield) === JSON.stringify(b.yield))
+      if (same) same.ids.push([id, r.name])
+      else boosts.push({ ids: [[id, r.name]], b })
+    }
+  const happy = tech.effects.reduce((n, e) => n + (e.kind === 'happiness' ? e.amount : 0), 0)
   return (
-    <button type="button" className={`tech-chip ${state}${key ? ' key' : ''}`} disabled={state === 'off'} onClick={onClick}>
+    <button
+      type="button"
+      className={`tech-chip ${state}${key ? ' key' : ''}`}
+      disabled={state === 'off'}
+      onClick={onClick}
+    >
       <Crop src={cardImage('tech', tech.id)} kind="tech" size={68} alt={tech.name} />
       <span className="tech-chip-name">{tech.name}</span>
       <span className="tech-chip-cost">
         <Res name="science" /> {tech.cost}
       </span>
       {key && <span className="tech-chip-key">✦ {lines.join(' · ')}</span>}
+      {(lux.length > 0 || boosts.length > 0 || happy > 0) && (
+        <span className="tech-chip-gains">
+          {lux.length > 0 && (
+            <span className="tech-chip-gain">
+              {lux.map(([id, r]) => <ResMark key={id} id={id} name={r.name} />)}
+              <small>
+                <Icon name="happy" size={16} title="행복" /> 행복 +1
+              </small>
+            </span>
+          )}
+          {boosts.map(({ ids, b }) => (
+            <span key={ids[0][0]} className="tech-chip-gain">
+              {ids.map(([id, name]) => <ResMark key={id} id={id} name={name} />)}
+              <small>
+                {(['food', 'hammer', 'gold', 'science'] as const)
+                  .filter((k) => (b.yield[k] ?? 0) !== 0)
+                  .map((k) => (
+                    <span key={k} className="gain-y">
+                      <Res name={k} />+{b.yield[k]}
+                    </span>
+                  ))}
+              </small>
+            </span>
+          ))}
+          {happy > 0 && (
+            <span className="tech-chip-gain">
+              <small>
+                <Icon name="happy" size={16} title="행복" /> 행복 +{happy}
+              </small>
+            </span>
+          )}
+        </span>
+      )}
       {(units.length > 0 || wonders.length > 0) && (
         <span className="tech-chip-unlocks">
           {units.map((u) => (
@@ -47,10 +98,16 @@ export function TechChip({ tech, state, onClick }: Props) {
           ))}
         </span>
       )}
-      <span className="tech-chip-tip" role="tooltip">
+      <ChipTip>
         <b>{tech.name}</b>
         {lines.length ? lines.map((l, i) => <span key={i} className={key ? 'key-line' : undefined}>· {l}</span>) : <span className="muted">효과 없음</span>}
-      </span>
+      </ChipTip>
     </button>
   )
+}
+
+/** 자원 기호 하나 (그림이 있으면 그림, 없으면 그림 문자). 마우스를 올리면 이름 */
+function ResMark({ id, name }: { id: string; name: string }) {
+  const img = RESOURCE_IMG[id]
+  return img ? <img className="res-mark" src={img} alt={name} title={name} /> : <span className="res-mark" title={name}>{RESOURCE_ICON[id] ?? '◆'}</span>
 }
