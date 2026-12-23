@@ -279,11 +279,11 @@ function hillModel(ground: Ground, seed: number, top = HILL_H): THREE.Mesh {
 
 /** 언덕 경사면(flat이면 평평한 땅)에 바로 박힌 광물 (바위 없이). 덩어리 절반쯤이 땅에 묻힌다 */
 function hillOre(g: THREE.Group, res: string, flat = false) {
-  const ore: Record<string, { color: string; metal?: number; emissive?: string; shape: 'gem' | 'chunk' | 'block' | 'vein' }> = {
+  const ore: Record<string, { color: string; metal?: number; emissive?: string; shape: 'gem' | 'chunk' | 'block' }> = {
     iron: { color: '#8a4a33', metal: 0.7, shape: 'chunk' },
     gems: { color: '#e9fbff', metal: 0.2, emissive: '#3c6f80', shape: 'gem' },
     gold: { color: '#f2c230', metal: 0.9, emissive: '#5a4300', shape: 'chunk' },
-    copper: { color: '#d0703a', metal: 0.45, emissive: '#3a1606', shape: 'vein' },
+    copper: { color: '#d0703a', metal: 0.45, emissive: '#3a1606', shape: 'chunk' },
     uranium: { color: '#86ff5c', metal: 0.1, emissive: '#2f9a14', shape: 'gem' },
     coal: { color: '#222222', metal: 0.2, shape: 'chunk' },
     marble: { color: '#f3f1ec', shape: 'block' },
@@ -297,26 +297,11 @@ function hillOre(g: THREE.Group, res: string, flat = false) {
     [0, 0, 1.6], [0.1, -0.06, 1.3], [-0.09, -0.08, 1.2], [-0.05, 0.1, 1.2], [0.12, 0.1, 1.1],
     [0.22, -0.02, 1], [-0.2, -0.16, 0.9], [0.05, -0.22, 1], [0.2, 0.22, 0.9], [-0.24, 0.0, 0.85], [0.26, -0.2, 0.8], [0.02, 0.26, 0.85],
   ]
-  // 광맥(구리)은 덩어리 사이사이에 작은 조각을 더 깐다
-  if (o.shape === 'vein')
-    spots.push([0.06, 0.05, 0.8], [-0.04, -0.03, 0.9], [0.16, 0.04, 0.7], [-0.14, 0.04, 0.75], [0.1, -0.15, 0.7], [-0.12, -0.2, 0.7], [0.15, 0.17, 0.7], [-0.1, 0.2, 0.7])
-  const surf = (x: number, z: number) => (flat ? 0 : hillH(x, z))
   for (const [x, z, k] of spots) {
     if (Math.hypot(x - FRONT.x, z - FRONT.z) < 0.18) continue
     const y = BASE_H + (flat ? -0.012 : hillH(x, z))
     let mm: THREE.Mesh
-    if (o.shape === 'vein') {
-      // 땅에 눌러 박힌 납작한 광맥: 대부분 묻히고 윗면만 경사면 위로 살짝 드러난다
-      const size = 0.05 * k
-      mm = mesh(new THREE.IcosahedronGeometry(size, 1), m, x, BASE_H + surf(x, z) - size * 0.12, z)
-      const d = 0.01
-      const dx = (surf(x + d, z) - surf(x - d, z)) / (2 * d)
-      const dz = (surf(x, z + d) - surf(x, z - d)) / (2 * d)
-      mm.rotation.set(Math.atan(dz), 0, -Math.atan(dx)) // 경사면을 따라 눕힌다
-      mm.scale.set(1.5, 0.32, 1.1)
-      mm.rotateY(k * 7 + x * 11)
-      mm.castShadow = false
-    } else if (o.shape === 'block') {
+    if (o.shape === 'block') {
       mm = mesh(new THREE.BoxGeometry(0.11 * k, 0.08 * k, 0.08 * k), m, x, y + 0.01 * k, z)
       mm.rotation.set(x * 1.5, k * 2, -z * 1.5)
     } else {
