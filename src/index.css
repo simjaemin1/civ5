@@ -1355,3 +1355,35 @@ body.build-full .world-mode .side { margin-left: auto; }
 .tech-chip.key .tech-chip-name { color: #8a5300; }
 .tech-chip-key { font-size: 12px; font-weight: 800; color: #8a5300; text-align: center; line-height: 1.2; }
 .tech-chip-tip .key-line { color: #ffd76a; font-weight: 800; }
+/* 3D 지도: 왼쪽 아래·오른쪽 아래 이전·다음 문명 버튼 (오른쪽 현황판 대신) */
+.world-step {
+  position: absolute;
+  bottom: 16px;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 74px;
+  height: 74px;
+  padding: 0 10px 6px;
+  font-size: 46px;
+  font-weight: 900;
+  line-height: 1;
+  color: #f6ead0;
+  background: rgba(12, 22, 32, 0.78);
+  border: 2px solid rgba(226, 191, 107, 0.7);
+  border-radius: 16px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+}
+.world-step small { font-size: 12px; font-weight: 700; margin-top: -2px; }
+.world-step:hover { background: rgba(138, 90, 43, 0.92); }
+.world-step.prev { left: 16px; }
+.world-step.next { right: 16px; }
+.scout-slot.floating { right: 16px; }
+@media (max-width: 600px) {
+  .world-step { bottom: auto; top: 46%; min-width: 44px; height: 54px; font-size: 32px; padding: 0 6px 4px; }
+  .world-step.prev { left: 4px; }
+  .world-step.next { right: 4px; }
+  .scout-slot.floating { right: auto; }
+}

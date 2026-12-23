@@ -295,7 +295,8 @@ export function OnlineGameScreen({ online, onExit }: Props) {
             </>
           )}
         </div>
-        <SidePanel game={game} seats={seats} actor={actor} viewer={me.id} onView={(id) => (id === actor && id === me.id && TURN_PHASES.includes(game.phase) ? setPeek(null) : setPeek({ id, self: me.id }))} viewing={peekId} onShowBattle={setReplaySeq} />
+        {/* 3D 화면에서는 오른쪽 현황판을 닫는다 (사용자 요청: 지도 아래 이전·다음 버튼으로 문명을 넘겨 봄) */}
+        {!world && <SidePanel game={game} seats={seats} actor={actor} viewer={me.id} onView={(id) => (id === actor && id === me.id && TURN_PHASES.includes(game.phase) ? setPeek(null) : setPeek({ id, self: me.id }))} viewing={peekId} onShowBattle={setReplaySeq} />}
         <KeyTechNotice game={game} viewer={me.id} />
       </div>
       {picked !== null && <HomeButton onHome={() => setPeek(null)} myTurn={mine && !over} />}
