@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Action, GameView } from '../engine'
 import { TURN_PHASES, actorOf, civById, turnKey } from '../engine'
 import { Board } from '../ui/Board'
@@ -14,6 +14,8 @@ import { ICON } from '../ui/format'
 import { useEnterHotkey, useTurnTitle } from '../ui/hooks'
 import { CityTag } from '../ui/icons'
 import { usePrefs } from '../ui/prefsStore'
+import { BoardStore, WorldBoardCtx } from '../ui/world3d/boardStore'
+import { WorldBackdrop } from '../ui/world3d/WorldBackdrop'
 import { useGameSounds } from '../ui/sounds'
 import { BattlePanel } from '../ui/panels/BattlePanel'
 import { ChoicesPanel } from '../ui/panels/ChoicesPanel'
@@ -67,6 +69,10 @@ export function OnlineGameScreen({ online, onExit }: Props) {
   // 오른쪽 "지난 전투"에서 고른 전투를 다시 본다
   const [replaySeq, setReplaySeq] = useState<number | null>(null)
   const { prefs, set: setPrefs } = usePrefs()
+  // 3D 전체 화면: 지도가 바탕이 되고 패널은 그 위에 뜬다
+  const world = prefs.view3d
+  const worldStore = useMemo(() => new BoardStore(), [])
+  const [mapOnly, setMapOnly] = useState(false)
   useGameSounds(game, game?.viewer)
   // 되돌린 직후에는 자동 넘기기를 멈춘다 (되돌리자마자 다시 넘어가지 않게). 같은 상태에 두 번 보내지 않게 보낸 seq를 기억한다
   const autoPaused = useRef(false)
@@ -187,7 +193,9 @@ export function OnlineGameScreen({ online, onExit }: Props) {
   const inTurn = mine && !over && turnKey(game) !== null
 
   return (
-    <div className="game">
+    <WorldBoardCtx.Provider value={world ? worldStore : null}>
+    <div className={`game${world ? ' world-mode' : ''}${world && mapOnly ? ' map-only' : ''}`}>
+      {world && <WorldBackdrop game={game} focusId={peekId ?? me.id} store={worldStore} />}
       {pendingReport && <BattleReportModal key={pendingReport.seq} game={game} report={pendingReport} viewerId={game.viewer} lossSound={pendingReport.attackerId === game.viewer || pendingReport.defenderId === game.viewer} onClose={() => { setSeenBattle((n) => Math.max(n, pendingReport.seq)); setReplaySeq(null) }} />}
       <header className="top">
         <div>
@@ -198,6 +206,11 @@ export function OnlineGameScreen({ online, onExit }: Props) {
           <span data-testid="conn" style={{ opacity: 0.85 }}>
             방 {room.id} · {online.status === 'open' ? '🟢 연결됨' : '🔴 다시 연결 중…'}
           </span>
+          {world && (
+            <button onClick={() => setMapOnly((v) => !v)} title="패널을 접고 3D 지도만 봅니다">
+              {mapOnly ? '📋 패널 보기' : '🗺 지도만 보기'}
+            </button>
+          )}
           {yields && mine && game.phase !== 'battle' && (
             <span className="yields">
               {yields.cities.map((c) => (
@@ -225,8 +238,8 @@ export function OnlineGameScreen({ online, onExit }: Props) {
             <label title="연구·생산에서 고를 것이 전혀 없으면 자동으로 넘깁니다">
                 <input type="checkbox" checked={prefs.autoSkip} onChange={(e) => setPrefs({ autoSkip: e.target.checked })} /> 할 일 없으면 넘기기
               </label>
-            <label title="영토 판을 3D 지형으로 보여 줍니다 (시제품). 타일을 눌러 일꾼 배치·선전포고도 그대로 할 수 있습니다">
-              <input type="checkbox" checked={prefs.view3d} onChange={(e) => setPrefs({ view3d: e.target.checked })} /> 3D 영토 (시제품)
+            <label title="화면 전체를 3D 지도로 바꿉니다 (시제품). 지도에서 타일을 눌러 일꾼 배치·선전포고도 그대로 할 수 있습니다">
+              <input type="checkbox" checked={prefs.view3d} onChange={(e) => setPrefs({ view3d: e.target.checked })} /> 3D 전체 화면 (시제품)
             </label>
               {you.host && (
                 <>
@@ -284,7 +297,8 @@ export function OnlineGameScreen({ online, onExit }: Props) {
         <SidePanel game={game} seats={seats} actor={actor} viewer={me.id} onView={(id) => (id === actor && id === me.id && TURN_PHASES.includes(game.phase) ? setPeek(null) : setPeek({ id, self: me.id }))} viewing={peekId} onShowBattle={setReplaySeq} />
       </div>
       {picked !== null && <HomeButton onHome={() => setPeek(null)} myTurn={mine && !over} />}
-      <LogPanel game={game} />
+      {!world && <LogPanel game={game} />}
     </div>
+    </WorldBoardCtx.Provider>
   )
 }

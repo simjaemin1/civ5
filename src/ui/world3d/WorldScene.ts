@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { Declaration, Player } from '../../engine'
-import { playerSpots, spotsCenter } from './layout'
+import { playerSpots, spotsCenter, worldSpots } from './layout'
 import type { TileSpot } from './layout'
 import { PLAYER_COLORS, cityModel, dimModel, frameModel, generalModel, occupyFlag, terrainModel, workerModel } from './models'
 import { thud } from './thud'
@@ -71,7 +71,10 @@ export class WorldScene {
   private pointer = new THREE.Vector2(9, 9)
   private down: { x: number; y: number } | null = null
   private spots: TileSpot[] = []
-  private input: Territory | null = null
+  /** 문명별 영토 표시 (누를 수 있는지·테두리) */
+  private inputs = new Map<number, Territory>()
+  /** 문명별 섬 가운데와 크기 */
+  private centers = new Map<number, { x: number; z: number; span: number }>()
   private hoverId: number | null = null
   private dustGeo = new THREE.IcosahedronGeometry(0.05, 0)
   private dustMat = new THREE.MeshStandardMaterial({ color: '#b59a74', roughness: 1, transparent: true })
@@ -84,9 +87,9 @@ export class WorldScene {
   /** 마우스가 올라간 타일 (화면에 이름을 띄울 때 쓴다) */
   onHover: ((spot: TileSpot | null) => void) | null = null
   /** 누를 수 있는 타일을 눌렀을 때 */
-  onTileClick: ((cityId: number, tileId: number) => void) | null = null
-  /** 도시마다 따라다니는 HTML 이름표 (도시 id → 요소). 매 프레임 도시 위로 옮긴다 */
-  readonly cityLabels = new Map<number, HTMLElement>()
+  onTileClick: ((cityId: number, tileId: number, playerId: number) => void) | null = null
+  /** 도시마다 따라다니는 HTML 이름표 ("문명 id:도시 id" → 요소). 매 프레임 도시 위로 옮긴다 */
+  readonly cityLabels = new Map<string, HTMLElement>()
 
   constructor(host: HTMLElement) {
     this.host = host
@@ -163,11 +166,11 @@ export class WorldScene {
     if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > CLICK_SLOP) return
     this.setPointer(e)
     const spot = this.pick()
-    if (spot && this.canClick(spot)) this.onTileClick?.(spot.cityId, spot.tile.card.id)
+    if (spot && this.canClick(spot)) this.onTileClick?.(spot.cityId, spot.tile.card.id, spot.playerId)
   }
 
   private canClick(s: TileSpot): boolean {
-    return !!this.input?.clickable?.(s.cityId, s.tile.card.id)
+    return !!this.inputs.get(s.playerId)?.clickable?.(s.cityId, s.tile.card.id)
   }
 
   private resize() {
@@ -179,24 +182,35 @@ export class WorldScene {
   }
 
   /**
-   * 게임 상태를 화면에 맞춘다. 장면에 없던 타일은 떨어뜨리고(isNew가 있으면 그것이 true인 타일만), 없어진 타일은 줄여서 치운다.
+   * 게임 상태를 화면에 맞춘다. 영토 하나를 주면 그 문명만, 여럿을 주면 섬처럼 나란히 한 지도에 그린다.
+   * 장면에 없던 타일은 떨어뜨리고(isNew가 있으면 그것이 true인 타일만), 없어진 타일은 줄여서 치운다.
+   * focusId가 바뀌면 카메라가 그 문명의 섬으로 날아간다.
    */
-  sync(t: Territory, opts: { isNew?: (tileId: number) => boolean } = {}) {
-    const p = t.player
-    this.input = t
-    const key = `${p.id}`
+  sync(input: Territory | Territory[], opts: { isNew?: (playerId: number, tileId: number) => boolean; focusId?: number } = {}) {
+    const list = Array.isArray(input) ? input : [input]
+    const key = list.length === 1 ? `one:${list[0].player.id}` : 'world'
     const fresh = key !== this.playerKey
     if (fresh) {
-      // 다른 문명을 보면 처음부터 다시 그린다
+      // 다른 문명 하나를 보면 처음부터 다시 그린다
       for (const o of this.tiles.values()) this.disposeTile(o)
       this.tiles.clear()
       this.playerKey = key
     }
-    const color = PLAYER_COLORS[p.id % PLAYER_COLORS.length]
-    this.spots = playerSpots(p)
+    this.inputs = new Map(list.map((t) => [t.player.id, t]))
+    if (list.length === 1) {
+      this.spots = playerSpots(list[0].player)
+      const c = spotsCenter(this.spots)
+      this.centers = new Map([[list[0].player.id, { ...c, span: this.spanOf(this.spots) }]])
+    } else {
+      const w = worldSpots(list.map((t) => t.player))
+      this.spots = w.spots
+      this.centers = w.centers
+    }
     const seen = new Set<number>()
     let order = 0
     for (const s of this.spots) {
+      const t = this.inputs.get(s.playerId)!
+      const color = PLAYER_COLORS[s.playerId % PLAYER_COLORS.length]
       const id = s.tile.card.id
       seen.add(id)
       let o = this.tiles.get(id)
@@ -205,7 +219,7 @@ export class WorldScene {
         group.userData.cardId = id
         this.scene.add(group)
         o = { id, group, extras: [], lift: 0, liftTo: 0 }
-        if (opts.isNew ? opts.isNew(id) : true) o.drop = { delay: order++ * STAGGER, y: DROP_FROM, vy: 0, bounced: false }
+        if (opts.isNew ? opts.isNew(s.playerId, id) : true) o.drop = { delay: order++ * STAGGER, y: DROP_FROM, vy: 0, bounced: false }
         this.tiles.set(id, o)
       }
       o.group.position.x = s.x
@@ -213,15 +227,30 @@ export class WorldScene {
       this.decorate(o, s, t, color)
     }
     for (const o of this.tiles.values()) if (!seen.has(o.id) && o.vanish === undefined) o.vanish = 0
-    const c = spotsCenter(this.spots)
+    const focus = opts.focusId !== undefined && this.centers.has(opts.focusId) ? opts.focusId : list[0]?.player.id
+    if (focus !== undefined) this.aim(focus, fresh || focus !== this.focusId)
+    this.focusId = focus
+  }
+
+  private focusId: number | undefined
+
+  private spanOf(spots: TileSpot[]): number {
+    if (!spots.length) return 3
+    const xs = spots.map((s) => s.gx)
+    const ys = spots.map((s) => s.gy)
+    return Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) + 1
+  }
+
+  /** 카메라가 볼 곳을 그 문명의 섬으로 정한다. jump면 카메라도 바로 옮긴다 */
+  private aim(playerId: number, jump: boolean) {
+    const c = this.centers.get(playerId)
+    if (!c) return
     this.camTarget.set(c.x, 0, c.z + 0.3)
-    const xs = this.spots.map((s) => s.x)
-    const zs = this.spots.map((s) => s.z)
-    const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs), 2) + 1
-    this.fitDist = Math.min(18, Math.max(4.2, span * 1.45))
+    // 여러 문명을 한 지도에 그릴 때는 이웃 섬도 조금 보이게 더 멀리서 본다
+    this.fitDist = Math.min(18, Math.max(4.2, (c.span + 1) * (this.inputs.size > 1 ? 1.65 : 1.3)))
     this.sun.position.set(c.x + 6, 10, c.z + 4)
     this.sun.target.position.set(c.x, 0, c.z)
-    if (fresh) this.focus()
+    if (jump) this.flyTo()
   }
 
   /** 일꾼·장군·점령 깃발·테두리·어둡게를 상태대로 다시 놓는다 */
@@ -252,12 +281,25 @@ export class WorldScene {
     for (const e of o.extras) o.group.add(e)
   }
 
-  /** 카메라를 영토 가운데로 다시 맞춘다 */
-  focus() {
-    this.controls.target.copy(this.camTarget)
-    const d = this.fitDist / Math.SQRT2
-    this.camera.position.set(this.camTarget.x, this.camTarget.y + d * 1.05, this.camTarget.z + d)
+  /** 카메라를 영토 가운데로 다시 맞춘다. 문명을 주면 그 문명의 섬으로 */
+  focus(playerId?: number) {
+    if (playerId !== undefined) this.aim(playerId, false)
+    this.flyTo()
   }
+
+  /** 카메라를 지금 볼 곳 위로 부드럽게 옮긴다 */
+  private flyTo() {
+    const d = this.fitDist / Math.SQRT2
+    this.flight = { from: this.camera.position.clone(), to: new THREE.Vector3(this.camTarget.x, this.camTarget.y + d * 1.05, this.camTarget.z + d), t: 0 }
+    if (this.tiles.size === 0 || this.firstFrame) {
+      // 처음에는 날지 않고 바로 놓는다
+      this.camera.position.copy(this.flight.to)
+      this.controls.target.copy(this.camTarget)
+      this.flight = null
+    }
+  }
+  private flight: { from: THREE.Vector3; to: THREE.Vector3; t: number } | null = null
+  private firstFrame = true
 
   private landed(o: TileObj) {
     o.squash = 0
@@ -278,7 +320,15 @@ export class WorldScene {
     const dt = Math.min(this.clock.getDelta(), 0.05)
     const time = this.clock.elapsedTime
     // 카메라가 영토 가운데를 따라간다
-    this.controls.target.lerp(this.camTarget, 0.04)
+    this.controls.target.lerp(this.camTarget, this.flight ? 0.12 : 0.04)
+    if (this.flight) {
+      const f = this.flight
+      f.t = Math.min(1, f.t + dt / 0.6)
+      const k = f.t * f.t * (3 - 2 * f.t)
+      this.camera.position.lerpVectors(f.from, f.to, k)
+      if (f.t >= 1) this.flight = null
+    }
+    this.firstFrame = false
     for (const o of this.tiles.values()) this.step(o, dt, time)
     for (let i = this.dust.length - 1; i >= 0; i--) {
       const d = this.dust[i]
@@ -371,8 +421,8 @@ export class WorldScene {
     const v = new THREE.Vector3()
     const w = this.host.clientWidth
     const h = this.host.clientHeight
-    for (const [cityId, el] of this.cityLabels) {
-      const s = this.spots.find((x) => x.cityId === cityId && x.tile.role === 'city')
+    for (const [key, el] of this.cityLabels) {
+      const s = this.spots.find((x) => `${x.playerId}:${x.cityId}` === key && x.tile.role === 'city')
       if (!s) {
         el.style.display = 'none'
         continue

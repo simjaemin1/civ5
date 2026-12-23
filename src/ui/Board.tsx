@@ -1,10 +1,11 @@
-import { Suspense, lazy, useState } from 'react'
+import { Suspense, lazy, useContext, useEffect, useId, useState } from 'react'
 import { CityTag } from './icons'
 import { cityGrid } from './cityLayout'
 import type { City, GameState, Player, Side } from '../engine'
 import { civById } from '../engine'
 import { TileView } from './TileView'
 import { usePrefs } from './prefsStore'
+import { WorldBoardCtx, boardHint } from './world3d/boardStore'
 import type { TileBadge } from './TileView'
 
 export interface BoardProps {
@@ -27,9 +28,22 @@ export interface BoardProps {
 // 3D 판은 three.js가 커서 켤 때만 불러온다
 const Board3D = lazy(() => import('./world3d/Board3D').then((m) => ({ default: m.Board3D })))
 
-/** 영토 판: 설정에서 3D를 켜면 3D 판, 아니면 2D 판 (둘은 같은 props로 같은 일을 한다) */
+/**
+ * 영토 판: 설정에서 3D를 켜면 3D, 아니면 2D (둘은 같은 props로 같은 일을 한다).
+ * 3D 전체 화면(WorldBoardCtx가 있음)에서는 직접 그리지 않고 props를 지도에 넘긴다
+ */
 export function Board(props: BoardProps) {
   const { prefs } = usePrefs()
+  const world = useContext(WorldBoardCtx)
+  const id = useId()
+  useEffect(() => {
+    world?.set(id, props)
+  })
+  useEffect(() => () => world?.remove(id), [world, id])
+  if (world) {
+    const hint = boardHint(props)
+    return hint ? <p className="world-hint">{hint}</p> : null
+  }
   if (!prefs.view3d) return <Board2D {...props} />
   return (
     <Suspense fallback={<Board2D {...props} />}>

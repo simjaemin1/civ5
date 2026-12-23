@@ -666,3 +666,27 @@ button.tile.empty.build-cell.target { border-color: var(--accent); color: var(--
 .civ-pop-units { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; }
 .civ-pop-wonders { display: flex; flex-wrap: wrap; gap: 8px; }
 .civ-emblem.on { box-shadow: 0 0 0 3px #fffaf0, 0 0 0 5px var(--accent); }
+
+/* ───── 3D 전체 화면: 지도가 바탕, 패널은 그 위에 뜬다 ───── */
+.world-bg { position: fixed; inset: 0; z-index: 0; background: #9fd0f0; }
+.world-view { position: absolute; inset: 0; touch-action: none; }
+.world-view canvas { display: block; }
+.world-loading { position: absolute; inset: 0; display: grid; place-items: center; color: #234; font-weight: 700; }
+.world-mode { max-width: none; padding: 8px; position: relative; min-height: 100vh; pointer-events: none; }
+.world-mode > * { pointer-events: auto; }
+.world-mode .top { position: relative; z-index: 3; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25); }
+.world-mode .game-body { position: relative; z-index: 2; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; pointer-events: none; }
+.world-mode .game-body > * { pointer-events: auto; }
+.world-mode .main { width: min(480px, 100%); max-height: calc(100vh - 96px); overflow: auto; padding: 8px; border-radius: 12px; background: color-mix(in srgb, var(--bg) 93%, transparent); box-shadow: 0 4px 18px rgba(0, 0, 0, 0.25); }
+.world-mode .side { width: min(330px, 100%); max-height: calc(100vh - 96px); overflow: auto; margin: 0; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.25); background: color-mix(in srgb, var(--panel) 94%, transparent); }
+.world-mode.map-only .game-body { display: none; }
+.world-hint { margin: 8px 0; padding: 8px 12px; border-radius: 8px; background: #fff4cf; color: #5a4300; font-weight: 700; }
+.world-civs { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 1; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: calc(100% - 24px); }
+.world-civs button { box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25); }
+.world-view .world-hover { top: auto; bottom: 64px; left: 50%; transform: translateX(-50%); }
+.city3d-label { border: 2px solid transparent; }
+.city3d-label.active { font-weight: 700; }
+@media (max-width: 760px) {
+  .world-mode .game-body { flex-direction: column; }
+  .world-mode .main, .world-mode .side { width: 100%; max-height: 45vh; }
+}

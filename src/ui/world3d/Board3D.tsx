@@ -68,12 +68,12 @@ export function Board3D(props: BoardProps) {
         },
       },
       // 이 문명을 처음 그리면 떨어뜨리지 않고, 그 뒤 새로 생긴 타일만 떨어뜨린다
-      { isNew: (id) => !!known && !known.has(id) },
+      { isNew: (_pid, id) => !!known && !known.has(id) },
     )
     seenTiles.set(key, new Set([...(known ?? []), ...ids]))
     // 도시 이름표는 장면이 매 프레임 도시 위로 옮긴다
     w.cityLabels.clear()
-    for (const el of host.current!.querySelectorAll<HTMLElement>('.city3d-label')) w.cityLabels.set(Number(el.dataset.city), el)
+    for (const el of host.current!.querySelectorAll<HTMLElement>('.city3d-label')) w.cityLabels.set(`${player.id}:${el.dataset.city}`, el)
   })
 
   return (
