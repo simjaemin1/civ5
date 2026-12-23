@@ -2,8 +2,8 @@ import { Suspense, lazy, useState } from 'react'
 import { createGame } from './engine'
 import type { GameState } from './engine'
 import { GameScreen } from './ui/GameScreen'
-import { SetupScreen } from './ui/SetupScreen'
-import type { Seat } from './ui/SetupScreen'
+import { TitleScreen } from './ui/TitleScreen'
+import type { Seat } from './ui/TitleScreen'
 import { OnlineApp } from './online/OnlineApp'
 import { BattleLab } from './ui/lab/BattleLab'
 import { TileLab } from './ui/lab/TileLab'
@@ -60,7 +60,7 @@ export default function App() {
   return run ? (
     <GameScreen key={run.id} initial={run.game} seats={run.seats} onExit={() => setRun(null)} />
   ) : (
-    <SetupScreen
+    <TitleScreen
       onStart={(seats, seed) => setRun({ game: createGame({ seed, civIds: seats.map((s) => s.civId), roundLimit: seats.some((s) => !s.ai) ? null : undefined }), seats, id: Date.now() })}
       onResume={saved ? () => setRun({ ...saved, id: Date.now() }) : undefined}
       onOnline={() => setOnline('')}

@@ -294,6 +294,16 @@ export class WorldScene {
     for (const e of o.extras) o.group.add(e)
   }
 
+  /** 시작 화면 배경: 손으로 움직일 수 없고 카메라가 천천히 돈다. 타일이 붙어도 흔들림·소리가 없다 */
+  ambient() {
+    this.calm = true
+    this.sound = false
+    this.controls.enabled = false
+    this.controls.autoRotate = true
+    this.controls.autoRotateSpeed = 0.45
+  }
+  private calm = false
+
   /** 카메라를 영토 가운데로 다시 맞춘다. 문명을 주면 그 문명의 섬으로 */
   focus(playerId?: number) {
     if (playerId !== undefined) this.aim(playerId, false)
@@ -316,7 +326,7 @@ export class WorldScene {
 
   private landed(o: TileObj) {
     o.squash = 0
-    this.shake = Math.max(this.shake, 0.32)
+    if (!this.calm) this.shake = Math.max(this.shake, 0.32)
     if (this.sound) thud()
     // 흙먼지
     for (let i = 0; i < 18; i++) {
