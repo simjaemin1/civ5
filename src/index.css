@@ -1355,7 +1355,7 @@ body.build-full .world-mode .side { margin-left: auto; }
 .tech-chip.key .tech-chip-name { color: #8a5300; }
 .tech-chip-key { font-size: 12px; font-weight: 800; color: #8a5300; text-align: center; line-height: 1.2; }
 .tech-chip-tip .key-line { color: #ffd76a; font-weight: 800; }
-/* 3D 지도: 왼쪽 아래·오른쪽 아래 이전·다음 문명 버튼 (오른쪽 현황판 대신) */
+/* 3D 화면: 왼쪽 아래 뒤로(되돌리기)·오른쪽 아래 다음(지금 단계 마치기) 화살표 */
 .world-step {
   position: absolute;
   bottom: 16px;
@@ -1377,15 +1377,16 @@ body.build-full .world-mode .side { margin-left: auto; }
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
 }
 .world-step small { font-size: 12px; font-weight: 700; margin-top: -2px; }
-.world-step:hover { background: rgba(138, 90, 43, 0.92); }
+.world-step:hover:not(:disabled) { background: rgba(138, 90, 43, 0.92); }
+.world-step:disabled { opacity: 0.4; }
+.world-step.next small { max-width: 120px; text-align: center; line-height: 1.15; }
+.world-step { position: fixed; z-index: 14; }
 .world-step.prev { left: 16px; }
 .world-step.next { right: 16px; }
-.scout-slot.floating { right: 16px; }
 @media (max-width: 600px) {
   .world-step { bottom: auto; top: 46%; min-width: 44px; height: 54px; font-size: 32px; padding: 0 6px 4px; }
   .world-step.prev { left: 4px; }
   .world-step.next { right: 4px; }
-  .scout-slot.floating { right: auto; }
 }
 /* 3D 화면 생산: 아래 띠(성 고르기·끝내기) + 성을 누르면 뜨는 만들 것 목록 */
 .produce-bar {
@@ -1417,4 +1418,4 @@ body.build-full .world-mode .side { margin-left: auto; }
 }
 /* 3D 화면: 왼쪽 위 명령 블록에 보일 것이 없으면 아예 그리지 않는다 (사용자 요청) */
 .world-mode .main:not(:has(*)) { display: none; }
-.top .undo { white-space: nowrap; }
+.city3d-emblem { width: 24px; height: 24px; border-radius: 50%; vertical-align: middle; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25); }

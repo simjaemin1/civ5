@@ -28,6 +28,7 @@ import { PlacePanel } from './panels/PlacePanel'
 import { ProducePanel } from './panels/ProducePanel'
 import { ResearchPanel } from './panels/ResearchPanel'
 import { KeyTechNotice } from './KeyTechNotice'
+import { TurnArrows } from './TurnArrows'
 import { SetupPanel } from './panels/SetupPanel'
 import { ScoutBox } from './panels/ScoutBox'
 import { TilePlacer } from './panels/TilePlacer'
@@ -309,11 +310,6 @@ export function GameScreen({ initial, seats, onExit }: Props) {
               {yields.gold}
             </span>
           )}
-          {world && key && !over && (
-            <button className="undo" disabled={turnHistory.length === 0} onClick={undoInTurn} title={lockedInTurn ? '이번 차례의 마지막 행동을 되돌립니다 (PC: 우클릭). 무작위 결과를 본 행동 전으로는 되돌릴 수 없습니다' : '이번 차례의 마지막 행동을 되돌립니다 (PC: 우클릭)'}>
-              ↶ 되돌리기{turnHistory.length > 0 ? ` (${turnHistory.length})` : ''}
-            </button>
-          )}
           <InfoTabs game={game} viewer={player.id} />
           {world && (
             <button onClick={() => setMapOnly((v) => !v)} title="패널을 접고 3D 지도만 봅니다">
@@ -395,9 +391,9 @@ export function GameScreen({ initial, seats, onExit }: Props) {
             </>
           )}
         </div>
-        {/* 3D 화면에서는 오른쪽 현황판을 닫는다 (사용자 요청: 지도 아래 이전·다음 버튼으로 문명을 넘겨 봄) */}
-        {!world && <SidePanel game={game} seats={seats} actor={actor} viewer={viewer} onView={(id) => (id === actor && !actorSeat.ai && TURN_PHASES.includes(game.phase) ? setPeek(null) : setPeek({ id, self: player.id }))} viewing={peekId} onShowBattle={setReplaySeq} />}
+        <SidePanel game={game} seats={seats} actor={actor} viewer={viewer} onView={(id) => (id === actor && !actorSeat.ai && TURN_PHASES.includes(game.phase) ? setPeek(null) : setPeek({ id, self: player.id }))} viewing={peekId} onShowBattle={setReplaySeq} />
         <KeyTechNotice game={game} viewer={seats[viewer]?.ai ? -1 : viewer} />
+        {world && key && !over && !curtain && <TurnArrows onBack={undoInTurn} backCount={turnHistory.length} />}
       </div>
       {picked !== null && <HomeButton onHome={() => setPeek(null)} myTurn={!actorSeat.ai && !over} />}
       {!world && <LogPanel game={game} />}

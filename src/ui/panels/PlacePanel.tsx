@@ -9,6 +9,7 @@ import { TileView } from '../TileView'
 import { RecallBox } from './RecallBox'
 import { deckSize } from '../gameInfo'
 import type { PanelProps } from './types'
+import { useTurnNext } from '../turnNav'
 import { ConfirmButton } from '../ConfirmButton'
 import { Help } from '../prefs'
 import { WorkerTray } from '../WorkerTray'
@@ -264,6 +265,8 @@ export function PlacePanel({ game, player, dispatch }: PanelProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [preview, placements, game, player, idle])
   const confirmWarn = [growthWarn, idleWarn].filter(Boolean).join(' ') || null
+  // 3D 화면 오른쪽 아래 "다음" 화살표: 배치 확정
+  useTurnNext({ label: '배치 확정', warn: confirmWarn, disabled: !preview.ok, run: () => dispatch({ type: 'placeWorkers', placements }) })
   const canScout =
     deckSize(game) === 0
       ? { ok: false, why: '타일 덱이 비어 정찰할 수 없습니다' }

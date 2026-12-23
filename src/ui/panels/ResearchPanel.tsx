@@ -7,6 +7,7 @@ import { TechCard } from '../cards/TechCard'
 import { TechChip } from '../cards/TechChip'
 import { ICON, josa } from '../format'
 import type { PanelProps } from './types'
+import { useTurnNext } from '../turnNav'
 import { ConfirmButton } from '../ConfirmButton'
 import { Help } from '../prefs'
 import { maxSciencePool } from '../autoSkip'
@@ -74,6 +75,8 @@ export function ResearchPanel({ game, player, dispatch }: PanelProps) {
     ? `${best.cost > pool ? '식량·망치를 과학으로 바꾸면 ' : ''}${josa(best.name, '을', '를')} 연구할 수 있습니다 (과학 ${best.cost}). 쓰지 않은 과학은 사라집니다.`
     : null
 
+  // 3D 화면 오른쪽 아래 "다음" 화살표: 이번 차례는 연구하지 않고 넘기기
+  useTurnNext({ label: '연구 안 하고 넘기기', warn: skipWarn, run: () => dispatch({ type: 'skipResearch' }) })
   const ui = (
     <div className={`panel${floating ? ' research-float' : ''}`}>
       <h3>기술 연구 (한 차례에 1개)</h3>

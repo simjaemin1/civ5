@@ -8,6 +8,7 @@ import { battleCards, coastalBonus, sidesHeld } from '../gameInfo'
 import { Help } from '../prefs'
 import { ConfirmButton } from '../ConfirmButton'
 import type { PanelProps } from './types'
+import { useTurnNext } from '../turnNav'
 
 /** 지형 + 자원·자연경관·사적지 (같은 지형 타일을 구분할 수 있게) */
 function tileName(card: TileCard): string {
@@ -49,6 +50,8 @@ export function DeclarePanel({ game, player, dispatch }: PanelProps) {
   const boardOwner = group === 'retake' ? player : game.players[group]
   const findTarget = (cityId: number, tileId: number) => targets.find((t) => inGroup(t) && t.cityId === cityId && t.tileId === tileId)
 
+  // 3D 화면 오른쪽 아래 "다음" 화살표: 선전포고 없이 차례 끝내기
+  useTurnNext({ label: '차례 끝내기', warn: '선전포고가 가능합니다! 정말 종료하시겠습니까?', run: () => dispatch({ type: 'endTurn' }) })
   return (
     <div className="panel declare">
       <h3>④ 선전포고 (한 차례에 1번)</h3>

@@ -18,6 +18,7 @@ import { BoardStore, WorldBoardCtx } from '../ui/world3d/boardStore'
 import { WorldBackdrop } from '../ui/world3d/WorldBackdrop'
 import { useGameSounds } from '../ui/sounds'
 import { KeyTechNotice } from '../ui/KeyTechNotice'
+import { TurnArrows } from '../ui/TurnArrows'
 import { BattlePanel } from '../ui/panels/BattlePanel'
 import { ChoicesPanel } from '../ui/panels/ChoicesPanel'
 import { DeclarePanel } from '../ui/panels/DeclarePanel'
@@ -226,11 +227,6 @@ export function OnlineGameScreen({ online, onExit }: Props) {
               {yields.gold}
             </span>
           )}
-          {world && inTurn && !over && (
-            <button className="undo" disabled={undo.phases.length === 0} onClick={() => undoTurn(1)} title="이번 차례의 마지막 행동을 되돌립니다">
-              ↶ 되돌리기{undo.phases.length > 0 ? ` (${undo.phases.length})` : ''}
-            </button>
-          )}
           <InfoTabs game={game} viewer={me.id} />
           <details className="settings">
             <summary>⚙ 설정</summary>
@@ -301,9 +297,9 @@ export function OnlineGameScreen({ online, onExit }: Props) {
             </>
           )}
         </div>
-        {/* 3D 화면에서는 오른쪽 현황판을 닫는다 (사용자 요청: 지도 아래 이전·다음 버튼으로 문명을 넘겨 봄) */}
-        {!world && <SidePanel game={game} seats={seats} actor={actor} viewer={me.id} onView={(id) => (id === actor && id === me.id && TURN_PHASES.includes(game.phase) ? setPeek(null) : setPeek({ id, self: me.id }))} viewing={peekId} onShowBattle={setReplaySeq} />}
+        <SidePanel game={game} seats={seats} actor={actor} viewer={me.id} onView={(id) => (id === actor && id === me.id && TURN_PHASES.includes(game.phase) ? setPeek(null) : setPeek({ id, self: me.id }))} viewing={peekId} onShowBattle={setReplaySeq} />
         <KeyTechNotice game={game} viewer={me.id} />
+        {world && inTurn && <TurnArrows onBack={() => undoTurn(1)} backCount={undo.phases.length} />}
       </div>
       {picked !== null && <HomeButton onHome={() => setPeek(null)} myTurn={mine && !over} />}
       {!world && <LogPanel game={game} />}
