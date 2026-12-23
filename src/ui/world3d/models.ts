@@ -371,7 +371,9 @@ function resourceModel(g: THREE.Group, res: string, y: number, sea: boolean, sma
   const k = small ? 0.82 : 1
   const p = RESOURCE_PART[res]
   if (p) {
-    const o = part(p[0], p[1] * k)
+    // 작물은 관련 기술을 연구하기 전엔 덜 익은 모습 (연한 풀빛, 조금 작게). 연구하면 grownModel()이 익은 모습으로 바꾼다
+    const young = UNRIPE[res]
+    const o = part(p[0], p[1] * k * (young?.scale ?? 1), young?.tint)
     o.position.set(0, sea && (res === 'whale' || res === 'fish') ? y - 0.04 : y, 0)
     if (res === 'whale') o.rotation.y = 0.9
     g.add(o)
@@ -442,7 +444,7 @@ function squat(o: THREE.Group): THREE.Group {
  * 석유 유정: 생물학을 연구해 석유가 산출을 내기 시작하면 타일 가운데에 시추 시설(VARCO 모형)을 올린다.
  * 개발한 자원 하나에는 기호 하나만 쓴다 (사용자 요청): 바다 석유도 같은 시추 타워를 말뚝 위 갑판에 올린다.
  */
-export function oilRig(card: TileCard): THREE.Group {
+function oilRig(card: TileCard): THREE.Group {
   const sub = new THREE.Group()
   sub.name = 'oilRig'
   const sea = card.terrains.includes('해안')
@@ -460,11 +462,68 @@ export function oilRig(card: TileCard): THREE.Group {
 
 /** 개발(관련 기술 연구)하면 광산 건물이 서는 광물 */
 const MINE_RESOURCES = ['gold', 'gems', 'salt', 'copper', 'coal', 'uranium', 'aluminum']
-/** 이 자원 타일을 개발하는 기술 (규칙서 4장: 사치자원은 그 기술, 전략자원은 산출이 늘어나는 기술). 광산·유정이 서는 자원만 */
+/** 이 자원 타일을 개발하는 기술 (규칙서 4장: 사치자원은 그 기술, 보너스·전략자원은 산출이 늘어나는 기술) */
 export function developTech(res: string | undefined): string | undefined {
-  if (!res || (res !== 'oil' && !MINE_RESOURCES.includes(res))) return undefined
+  if (!res) return undefined
   const r = RESOURCES[res]
   return r?.luxuryTech ?? r?.boosts?.[0]?.tech
+}
+
+/** 덜 익은 작물 (개발 전): 색을 곱하는 빛깔과 크기 */
+const UNRIPE: Record<string, { tint: string; scale: number }> = {
+  wheat: { tint: '#9ccf5a', scale: 0.9 }, // 푸른 밀 → 연구하면 누렇게 익는다
+  sugar: { tint: '#d6f0a8', scale: 0.8 }, // 어린 사탕수수
+  incense: { tint: '#cfe8a8', scale: 0.82 }, // 어린 유향 덤불
+}
+/** 개발하면 한 마리에서 두 마리가 되는 생물 */
+const CREATURES = ['cattle', 'sheep', 'deer', 'ivory', 'furs', 'whale', 'fish', 'crab', 'pearls']
+/** 개발하면 나무마다 열매가 주렁주렁 달리는 과수 (나무 여러 그루) */
+const ORCHARDS = ['banana', 'cocoa']
+
+/** 관련 기술을 연구해 보너스를 받는 생물·작물의 개발 뒤 모습. 자원 자리(가운데)만 대신한다 */
+function grownModel(card: TileCard): THREE.Group | null {
+  const res = card.resource ?? ''
+  const p = RESOURCE_PART[res]
+  if (!p) return null
+  const g = new THREE.Group()
+  g.name = 'grown'
+  const sea = card.terrains.includes('해안')
+  const y = centerY(card)
+  const k = y > BASE_H ? 0.82 : 1
+  const wooded = card.terrains.includes('숲') || card.terrains.includes('정글')
+  if (CREATURES.includes(res)) {
+    // 두 마리: 조금 작게, 나란히 엇갈려
+    const yy = sea && (res === 'whale' || res === 'fish') ? y - 0.04 : y
+    for (const [x, z, r] of [[-0.11, 0.05, 0.5], [0.12, -0.06, -0.6]] as const) {
+      const o = at(part(p[0], p[1] * k * 0.82), x, yy, z)
+      o.rotation.y = (res === 'whale' ? 0.9 : 0) + r
+      g.add(o)
+    }
+  } else if (ORCHARDS.includes(res)) {
+    // 열매가 달린 나무를 여러 그루 (나무마다 주렁주렁)
+    const spots: [number, number][] = wooded ? [[-0.1, -0.08], [0.11, -0.06], [0, 0.11]] : [[-0.14, -0.1], [0.14, -0.1], [-0.12, 0.13], [0.13, 0.12]]
+    spots.forEach(([x, z], i) => {
+      const o = at(part(p[0], p[1] * k * (wooded ? 0.72 : 0.78)), x, y, z)
+      o.rotation.y = i * 1.9
+      g.add(o)
+    })
+  } else {
+    // 작물: 익은 모습 (본래 빛깔과 크기)
+    g.add(at(part(p[0], p[1] * k), 0, y, 0))
+  }
+  return g
+}
+
+/**
+ * 관련 기술을 연구해 개발한 자원 타일에 올리는 모형 (없으면 null). 이걸 올리면 원래 자원 묶음(`ore`)은 감춘다.
+ * 석유는 시추 타워, 광물은 광산·공장·연구소·드럼통, 생물은 두 마리, 작물은 익은 모습, 과수는 열매 달린 나무 여러 그루.
+ */
+export function developedModel(card: TileCard): THREE.Group | null {
+  const res = card.resource
+  if (!res) return null
+  if (res === 'oil') return oilRig(card)
+  if (MINE_RESOURCES.includes(res)) return mineModel(card)
+  return grownModel(card)
 }
 
 /** 광물 빛깔 (광산 앞 원석 무더기) */
@@ -534,7 +593,7 @@ function uraniumDrums(g: THREE.Group, y: number) {
 }
 
 /** 광산 본부(VARCO 모형)와 앞쪽 원석 무더기: 관련 기술을 연구해 개발한 광물 타일에 올린다 */
-export function mineModel(card: TileCard): THREE.Group {
+function mineModel(card: TileCard): THREE.Group {
   const g = new THREE.Group()
   g.name = 'mine'
   const y = centerY(card)

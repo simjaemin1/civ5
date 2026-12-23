@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { Declaration, Player } from '../../engine'
 import { playerSpots, spotsCenter, worldSpots } from './layout'
 import type { TileSpot } from './layout'
-import { PLAYER_COLORS, cityModel, developTech, dimModel, frameModel, mineModel, oilRig, terrainModel, unitsModel } from './models'
+import { PLAYER_COLORS, cityModel, developTech, developedModel, dimModel, frameModel, terrainModel, unitsModel } from './models'
 import { thud } from './thud'
 
 const DROP_FROM = 7
@@ -279,12 +279,12 @@ export class WorldScene {
     // 장군은 깃발로 그린다: 상대가 점령한 타일이면 그 문명 색 깃발, 내 장군이면 내 색 깃발
     const flag = occupied ? PLAYER_COLORS[(t.players[s.tile.occupiedBy!]?.id ?? 0) % PLAYER_COLORS.length] : general ? color : undefined
     if (worker || flag) o.extras.push(unitsModel(s.tile.card, worker ? color : undefined, flag))
-    // 관련 기술을 연구해 개발한 자원: 석유는 유정, 광물은 광산 본부로 바뀐다 (원석은 감춘다)
+    // 관련 기술을 연구해 개발한 자원: 석유는 시추 타워, 광물은 광산 등, 생물은 두 마리, 작물은 익은 모습 (원래 자원은 감춘다)
     const tech = developTech(s.tile.card.resource)
-    const developed = !!tech && t.player.techs.includes(tech)
-    if (developed) o.extras.push(s.tile.card.resource === 'oil' ? oilRig(s.tile.card) : mineModel(s.tile.card))
+    const dev = tech && t.player.techs.includes(tech) ? developedModel(s.tile.card) : null
+    if (dev) o.extras.push(dev)
     const ore = o.group.getObjectByName('ore')
-    if (ore) ore.visible = !developed
+    if (ore) ore.visible = !dev
     const mark = t.mark?.(s.cityId, id) ?? null
     const targeted = t.declarations?.some((d) => (d.kind === 'retake' ? d.attackerId : d.defenderId) === t.player.id && d.cityId === s.cityId && d.tileId === id)
     if (mark === 'selected') o.extras.push(frameModel('#3ddc6a', 0.07))
