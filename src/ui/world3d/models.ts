@@ -904,7 +904,10 @@ const CASTLE_TOP = 0.62
 export function cityModel(card: TileCard, color: string, capital = true): THREE.Group {
   const g = new THREE.Group()
   const terrains = card.terrains.length ? card.terrains : (['평지'] as Terrain[])
-  g.add(base(GROUND[terrains[0]]))
+  // 성이 타일을 덮으므로 자원·개발 모형·경관 디오라마는 그리지 않고 기본 바닥 그림만 깐다 (자연경관은 정한 바닥, 사용자 결정)
+  const hill = terrains.includes('언덕') && !terrains.includes('산')
+  const ground = (card.wonder ? CITY_WONDER_GROUND[card.wonder] : undefined) ?? (terrains.includes('해안') ? 'sea' : GROUND[terrains.includes('숲') && !hill ? '숲' : terrains[0]])
+  g.add(base(ground ?? 'plains'))
   const size = capital ? 0.92 : 0.74
   const castle = new THREE.Group()
   castle.name = 'castle'
@@ -924,6 +927,16 @@ export function cityModel(card: TileCard, color: string, capital = true): THREE.
   marker(g, card)
   return g
 }
+/** 자연경관 위에 세운 도시의 바닥 그림 (사용자 결정) */
+const CITY_WONDER_GROUND: Record<string, Ground> = {
+  great_barrier_reef: 'sea',
+  lake_victoria: 'lake',
+  old_faithful: 'desert',
+  kilimanjaro: 'mountain',
+  king_solomons_mines: 'plains',
+  eldorado: 'jungle',
+}
+
 /** 성문이 보는 사람 쪽(+z)을 보도록 돌리는 각도 */
 const CASTLE_TURN = 0
 

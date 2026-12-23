@@ -27,6 +27,13 @@ function items(): Item[] {
   out.unshift(
     { card: card(n + 5, ['평지']), label: '수도 = 성 (세울 때 땅에서 솟아오름)', city: 'capital' },
     { card: card(n + 6, ['사막']), label: '두 번째 도시 = 작은 성', city: 'second' },
+    // 자연경관·자원 위 도시: 경관 모형·개발 모형 없이 정한 바닥 그림만 깔고 성을 올린다
+    ...['kilimanjaro', 'eldorado', 'old_faithful', 'king_solomons_mines', 'lake_victoria', 'great_barrier_reef'].map((w, i) => {
+      const c = (tilesData as unknown as { cards: Omit<TileCard, 'id'>[] }).cards.find((x) => x.wonder === w)!
+      return { card: { ...c, id: n + 40 + i } as TileCard, label: `도시 · ${w}`, city: 'capital' as const }
+    }),
+    { card: card(n + 47, ['언덕'], 'gold'), label: '도시 · 언덕 황금', city: 'capital' },
+    { card: card(n + 48, ['해안'], 'fish'), label: '도시 · 해안 물고기', city: 'capital' },
     { card: card(n + 7, ['사막'], 'oil'), label: '석유 + 생물학 연구 뒤 = 시추 타워', dev: true },
     { card: card(n + 8, ['해안'], 'oil'), label: '바다 석유 + 생물학 연구 뒤 = 같은 시추 타워 (갑판 위)', dev: true },
     { card: card(n + 9, ['평지'], 'gold'), label: '황금 + 광업 연구 뒤 = 광산', dev: true },
