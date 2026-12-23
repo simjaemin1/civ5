@@ -27,11 +27,13 @@ function items(): Item[] {
   out.unshift(
     { card: card(n + 5, ['평지']), label: '수도 = 성 (세울 때 땅에서 솟아오름)', city: 'capital' },
     { card: card(n + 6, ['사막']), label: '두 번째 도시 = 작은 성', city: 'second' },
-    { card: card(n + 7, ['사막'], 'oil'), label: '석유 + 생물학 연구 뒤 = 유정', rig: true },
-    { card: card(n + 8, ['해안'], 'oil'), label: '바다 석유 + 생물학 연구 뒤 = 해상 플랫폼', rig: true },
+    { card: card(n + 7, ['사막'], 'oil'), label: '석유 + 생물학 연구 뒤 = 시추 타워', rig: true },
+    { card: card(n + 8, ['해안'], 'oil'), label: '바다 석유 + 생물학 연구 뒤 = 같은 시추 타워 (갑판 위)', rig: true },
     { card: card(n + 9, ['평지'], 'gold'), label: '황금 + 광업 연구 뒤 = 광산', mine: true },
     { card: card(n + 10, ['언덕'], 'copper'), label: '언덕 구리 + 청동기술 연구 뒤 = 광산', mine: true },
     { card: card(n + 11, ['평지'], 'uranium'), label: '우라늄 + 원자론 연구 뒤 = 방사능 드럼통', mine: true },
+    { card: card(n + 12, ['언덕'], 'coal'), label: '석탄 + 산업화 연구 뒤 = 공장', mine: true },
+    { card: card(n + 13, ['사막'], 'aluminum'), label: '알루미늄 + 전기 연구 뒤 = 연구소', mine: true },
     { card: card(n, ['평지'], 'horse'), label: '일꾼 무리 (평지)', worker: PLAYER_COLORS[0] },
     { card: card(n + 1, ['숲']), label: '일꾼 무리 (숲)', worker: PLAYER_COLORS[1] },
     { card: card(n + 2, ['해안'], 'fish'), label: '일꾼 = 배 (바다)', worker: PLAYER_COLORS[2] },
@@ -74,10 +76,9 @@ export function TileGallery({ onBack }: { onBack: () => void }) {
     list.forEach((it, i) => {
       const g = it.city ? cityModel(it.card, PLAYER_COLORS[0], it.city === 'capital') : terrainModel(it.card)
       if (it.worker || it.flag) g.add(unitsModel(it.card, it.worker, it.flag))
-      if (it.rig) g.add(oilRig(it.card))
-      if (it.mine) {
-        g.add(mineModel(it.card))
-        const ore = g.getObjectByName('ore')
+      if (it.rig || it.mine) {
+        g.add(it.rig ? oilRig(it.card) : mineModel(it.card))
+        const ore = g.getObjectByName('ore') // 개발하면 원석·기름 웅덩이는 감춘다
         if (ore) ore.visible = false
       }
       g.position.set(((i % cols) - (cols - 1) / 2) * gap, 0, (Math.floor(i / cols) - (rows - 1) / 2) * gap)

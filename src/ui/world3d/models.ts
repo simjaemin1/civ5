@@ -285,7 +285,7 @@ function hillOre(g: THREE.Group, res: string, flat = false) {
     gold: { color: '#f2c230', metal: 0.9, emissive: '#5a4300', shape: 'chunk' },
     copper: { color: '#d0703a', metal: 0.45, emissive: '#3a1606', shape: 'chunk' },
     uranium: { color: '#86ff5c', metal: 0.1, emissive: '#2f9a14', shape: 'gem' },
-    coal: { color: '#222222', metal: 0.2, shape: 'chunk' },
+    coal: { color: '#3a3a3f', metal: 0.55, emissive: '#060608', shape: 'chunk' }, // 윤이 나는 검은 덩어리 (너무 검으면 면이 안 보여 납작해 보인다)
     marble: { color: '#f3f1ec', shape: 'block' },
     stone: { color: '#a09c94', shape: 'block' },
   }
@@ -359,18 +359,6 @@ function blocks(g: THREE.Group, y: number, color: string) {
   b(-0.01, 0.135, 0.0, 0)
   b(0.06, 0.045, -0.17, 0.6)
   rockMound(g, y - 0.04, color === '#f3f1ec' ? '#dcd8cf' : '#8c8a84', 0.7)
-}
-
-function derrick(g: THREE.Group, y: number) {
-  const steel = mat('#3b3b3b', { rough: 0.5, metal: 0.6 })
-  const h = 0.42
-  for (const [dx, dz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-    const leg = mesh(new THREE.CylinderGeometry(0.008, 0.008, h, 4), steel, dx * 0.045, y + h / 2, dz * 0.045)
-    leg.rotation.set(dz * -0.2, 0, dx * 0.2)
-    g.add(leg)
-  }
-  for (const k of [0.3, 0.6]) g.add(mesh(new THREE.BoxGeometry(0.11 * (1 - k * 0.7), 0.012, 0.11 * (1 - k * 0.7)), steel, 0, y + h * k, 0))
-  g.add(mesh(new THREE.BoxGeometry(0.03, 0.03, 0.03), steel, 0, y + h, 0))
 }
 
 /** 자원 하나를 가운데(언덕이면 꼭대기)에 크게 놓는다 */
@@ -455,19 +443,29 @@ function resourceModel(g: THREE.Group, res: string, y: number, sea: boolean, sma
   g.add(sub)
 }
 
-/** 석유 유정: 생물학을 연구해 석유가 산출을 내기 시작하면 타일 가운데에 올린다 (바다는 해상 플랫폼) */
+/** 길쭉한 시추 타워를 조금 넓적하게 (가로·세로는 키우고 높이는 줄인다, 사용자 요청) */
+function squat(o: THREE.Group): THREE.Group {
+  o.scale.set(o.scale.x * 1.45, o.scale.y * 0.8, o.scale.z * 1.45)
+  return o
+}
+
+/**
+ * 석유 유정: 생물학을 연구해 석유가 산출을 내기 시작하면 타일 가운데에 시추 시설(VARCO 모형)을 올린다.
+ * 개발한 자원 하나에는 기호 하나만 쓴다 (사용자 요청): 바다 석유도 같은 시추 타워를 말뚝 위 갑판에 올린다.
+ */
 export function oilRig(card: TileCard): THREE.Group {
   const sub = new THREE.Group()
   sub.name = 'oilRig'
   const sea = card.terrains.includes('해안')
-  sub.scale.setScalar(1.15)
-  sub.position.y = centerY(card)
+  const y = centerY(card)
+  const size = y > BASE_H ? 0.6 : 0.7 // 시추 타워 높이
   if (sea) {
+    // 바다: 말뚝 위 회색 갑판에 같은 타워
     const deck = mat('#6b6b6b', { rough: 0.6, metal: 0.4 })
-    for (const [dx, dz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) sub.add(mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.1, 5), deck, dx * 0.1, 0.03, dz * 0.1))
-    sub.add(mesh(new THREE.BoxGeometry(0.26, 0.03, 0.26), deck, 0, 0.08, 0))
-    derrick(sub, 0.095)
-  } else derrick(sub, 0)
+    for (const [dx, dz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) sub.add(mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.12, 8), deck, dx * 0.13, y + 0.03, dz * 0.13))
+    sub.add(mesh(new THREE.BoxGeometry(0.34, 0.03, 0.34), deck, 0, y + 0.1, 0))
+    sub.add(at(squat(part('oilrig', size * 0.9)), 0, y + 0.115, 0))
+  } else sub.add(at(squat(part('oilrig', size)), 0, y - 0.005, 0))
   return sub
 }
 
@@ -486,7 +484,7 @@ const ORE_COLOR: Record<string, { color: string; metal?: number; emissive?: stri
   gems: { color: '#e9fbff', metal: 0.2, emissive: '#3c6f80', gem: true },
   salt: { color: '#f4f1ea' },
   copper: { color: '#d0703a', metal: 0.45, emissive: '#3a1606' },
-  coal: { color: '#222222', metal: 0.2 },
+  coal: { color: '#3a3a3f', metal: 0.55, emissive: '#060608' },
   uranium: { color: '#86ff5c', metal: 0.1, emissive: '#2f9a14', gem: true },
   aluminum: { color: '#b45a3a' },
 }
@@ -552,8 +550,10 @@ export function mineModel(card: TileCard): THREE.Group {
   g.name = 'mine'
   const y = centerY(card)
   const onTop = y > BASE_H
-  if (card.resource === 'uranium') uraniumDrums(g, y)
-  else g.add(at(part('mine', onTop ? 0.6 : 0.72), 0.03, y - 0.005, -0.05))
+  // 석탄(산업화)은 공장, 알루미늄(전기)은 연구소, 우라늄(원자론)은 드럼통, 나머지는 광산 본부
+  const building: PartName | null = card.resource === 'coal' ? 'factory' : card.resource === 'aluminum' ? 'lab' : card.resource === 'uranium' ? null : 'mine'
+  if (building) g.add(at(part(building, onTop ? 0.6 : 0.72), 0.03, y - 0.005, -0.05))
+  else uraniumDrums(g, y)
   const o = ORE_COLOR[card.resource ?? ''] ?? { color: '#888888' }
   const m = mat(o.color, { rough: o.gem ? 0.15 : 0.5, metal: o.metal ?? 0, emissive: o.emissive })
   // 오른쪽 앞에 캐낸 원석 무더기 (어떤 광물인지 알아보게)
