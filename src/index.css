@@ -1250,3 +1250,9 @@ body.build-full .world-mode .side { margin-left: auto; }
 .res-tip { width: max-content; max-width: none; }
 .res-tip .res-icon, .res-tip .res-glyph { flex: 0 0 auto; width: auto; height: 18px; object-fit: contain; }
 .res-tip-line > * { flex: 0 0 auto; }
+/* 정찰 확인 창 */
+.scout-ask-back { position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; background: rgba(0, 0, 0, 0.35); }
+.scout-ask { max-width: min(420px, calc(100vw - 32px)); padding: 16px 20px; color: var(--ink); background: var(--panel); border: 2px solid var(--accent); border-radius: 12px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); text-align: center; }
+.scout-ask p { margin: 0 0 12px; line-height: 1.6; }
+.scout-ask .row { justify-content: center; gap: 10px; }
+.scout-ask button { min-width: 88px; }
