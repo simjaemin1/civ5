@@ -5,7 +5,7 @@ import { usePrefs } from './prefsStore'
 
 /**
  * "예상" 창: 이번 배치로 얻을 산출을 기호로 세로로 늘어놓는다 (식량 → 망치 → 금 → 과학).
- * 식량·망치는 도시마다, 금·과학은 문명 전체. 3D 지도 화면에서는 화면 왼쪽에 붙어 있다.
+ * 식량·망치는 도시마다, 금·과학은 문명 전체. 3D 지도 화면에서는 왼쪽 위 명령 창 바로 오른쪽에 뜬다.
  */
 export function Forecast({ y }: { y: TurnYields }) {
   const floating = usePrefs().prefs.view3d

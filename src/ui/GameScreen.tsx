@@ -27,6 +27,7 @@ import { AtomicBombPanel } from './panels/AtomicBombPanel'
 import { PlacePanel } from './panels/PlacePanel'
 import { ProducePanel } from './panels/ProducePanel'
 import { ResearchPanel } from './panels/ResearchPanel'
+import { KeyTechNotice } from './KeyTechNotice'
 import { SetupPanel } from './panels/SetupPanel'
 import { ScoutBox } from './panels/ScoutBox'
 import { TilePlacer } from './panels/TilePlacer'
@@ -389,6 +390,7 @@ export function GameScreen({ initial, seats, onExit }: Props) {
           )}
         </div>
         <SidePanel game={game} seats={seats} actor={actor} viewer={viewer} onView={(id) => (id === actor && !actorSeat.ai && TURN_PHASES.includes(game.phase) ? setPeek(null) : setPeek({ id, self: player.id }))} viewing={peekId} onShowBattle={setReplaySeq} />
+        <KeyTechNotice game={game} viewer={seats[viewer]?.ai ? -1 : viewer} />
       </div>
       {picked !== null && <HomeButton onHome={() => setPeek(null)} myTurn={!actorSeat.ai && !over} />}
       {!world && <LogPanel game={game} />}
