@@ -1,11 +1,12 @@
 import * as THREE from 'three'
-import type { TileCard, Terrain } from '../../engine'
+import { RESOURCES, type TileCard, type Terrain } from '../../engine'
 import { part, type PartName } from './parts'
 
 /**
  * 지형 타일·도시·일꾼의 3D 모형. 타일은 부품을 조립해 만든다:
- * 바닥판(지형 색) + 숲·정글이면 테두리 나무 + 가운데 자원/언덕/산(자원은 언덕 위) + 앞 모서리 일꾼 무리·깃발.
- * 나무·동물·작물·언덕·산·일꾼은 VARCO 3D 모형(parts.ts), 광물 자원과 바닥 장식은 기본 도형으로 그린다.
+ * 바닥판(지형 바닥 그림) + 숲·정글이면 테두리 나무 + 가운데 자원/언덕/산(자원은 언덕 위) + 앞 모서리 일꾼 무리·깃발.
+ * 나무·동물·작물·산·일꾼은 VARCO 3D 모형(parts.ts), 바닥 그림은 VARCO로 그린 이어 붙는 텍스처(./ground/*.webp),
+ * 언덕은 코드로 그린 둔덕에 바닥 그림을 입힌다. 광물 자원과 바닥 장식은 기본 도형으로 그린다.
  */
 
 export const TILE = 1
@@ -51,31 +52,57 @@ function mesh(geo: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0)
   return o
 }
 
-/** 지형별 윗면 색 */
-const TOP: Record<Terrain, string> = {
-  평지: '#9cc35a',
-  정글: '#3f8f3a',
-  호수: '#8cbf5c',
-  오아시스: '#e7cf8a',
-  숲: '#6fa84f',
-  언덕: '#8db65a',
-  사막: '#e6cd88',
-  툰드라: '#a7b49a',
-  습지: '#6e8f58',
-  해안: '#e3d6a2',
-  설원: '#eef3f6',
-  산: '#8d8f8c',
+
+/** 지형별 바닥 그림 (VARCO로 그린 이어 붙는 텍스처) */
+type Ground = 'plains' | 'forest' | 'jungle' | 'desert' | 'tundra' | 'snow' | 'marsh' | 'sea' | 'mountain' | 'hill' | 'dirt'
+const GROUND: Record<Terrain, Ground> = {
+  평지: 'plains',
+  정글: 'jungle',
+  호수: 'plains',
+  오아시스: 'desert',
+  숲: 'forest',
+  언덕: 'hill',
+  사막: 'desert',
+  툰드라: 'tundra',
+  습지: 'marsh',
+  해안: 'sea',
+  설원: 'snow',
+  산: 'mountain',
+}
+const groundUrls = import.meta.glob('./ground/*.webp', { query: '?url', import: 'default', eager: true }) as Record<string, string>
+const groundTex = new Map<Ground, THREE.Texture>()
+function texture(name: Ground): THREE.Texture {
+  let t = groundTex.get(name)
+  if (!t) {
+    t = new THREE.TextureLoader().load(groundUrls[`./ground/${name}.webp`])
+    t.colorSpace = THREE.SRGBColorSpace
+    t.wrapS = t.wrapT = THREE.RepeatWrapping
+    t.anisotropy = 4
+    groundTex.set(name, t)
+  }
+  return t
+}
+const groundMats = new Map<string, THREE.MeshStandardMaterial>()
+/** 바닥 그림 재질 (언덕은 꼭짓점 색으로 기슭·꼭대기 명암을 곱한다) */
+function groundMat(name: Ground, vertexColors = false): THREE.MeshStandardMaterial {
+  const key = name + (vertexColors ? '|vc' : '')
+  let m = groundMats.get(key)
+  if (!m) {
+    const sea = name === 'sea'
+    m = new THREE.MeshStandardMaterial({ map: texture(name), vertexColors, roughness: sea ? 0.25 : 0.95, metalness: sea ? 0.05 : 0 })
+    groundMats.set(key, m)
+  }
+  return m
 }
 
-const DIRT = '#7a5a3a'
-const WATER = '#3f93d6'
-
-/** 타일 받침: 흙 옆면 + 지형 색 윗면 (바다는 물빛 윗면) */
-function base(top: string, sideColor = DIRT, water = false): THREE.Mesh {
+/** 타일 받침: 흙 옆면 + 지형 바닥 그림 윗면 */
+function base(ground: Ground): THREE.Mesh {
   const geo = new THREE.BoxGeometry(TILE, BASE_H, TILE)
-  const side = mat(sideColor)
-  const m = [side, side, water ? mat(top, { rough: 0.15, metal: 0.1 }) : mat(top), side, side, side]
-  const o = new THREE.Mesh(geo, m)
+  // 옆면(+x,-x,+z,-z)은 높이가 낮으므로 흙 그림이 눌리지 않게 세로 좌표를 줄인다
+  const uv = geo.getAttribute('uv')
+  for (const f of [0, 1, 4, 5]) for (let i = f * 4; i < f * 4 + 4; i++) uv.setY(i, uv.getY(i) * BASE_H)
+  const side = groundMat('dirt')
+  const o = new THREE.Mesh(geo, [side, side, groundMat(ground), side, side, side])
   o.position.y = BASE_H / 2
   o.castShadow = true
   o.receiveShadow = true
@@ -103,24 +130,8 @@ function palm(g: THREE.Group, x: number, z: number, s: number) {
   g.add(t)
 }
 
-function bush(g: THREE.Group, x: number, z: number, s: number, color: string) {
-  g.add(mesh(new THREE.IcosahedronGeometry(0.1 * s, 0), mat(color), x, BASE_H + 0.12 * s, z))
-}
-
-function bump(g: THREE.Group, x: number, z: number, r: number, h: number, color: string) {
-  const o = mesh(new THREE.SphereGeometry(r, 7, 5, 0, Math.PI * 2, 0, Math.PI / 2), mat(color), x, BASE_H - 0.005, z)
-  o.scale.y = h / r
-  g.add(o)
-}
-
-function rock(g: THREE.Group, x: number, z: number, s: number, color = '#9a9a96') {
-  const o = mesh(new THREE.DodecahedronGeometry(0.05 * s, 0), mat(color), x, BASE_H + 0.03 * s, z)
-  o.rotation.set(s, s * 2, s * 3)
-  g.add(o)
-}
-
 function pond(g: THREE.Group, r: number, x = 0, z = 0) {
-  const o = mesh(new THREE.CylinderGeometry(r, r, 0.02, 14), mat(WATER, { rough: 0.15, metal: 0.1 }), x, BASE_H + 0.005, z)
+  const o = mesh(new THREE.CylinderGeometry(r, r, 0.02, 28), groundMat('sea'), x, BASE_H + 0.005, z)
   o.castShadow = false
   g.add(o)
 }
@@ -130,45 +141,17 @@ function decorate(g: THREE.Group, t: Terrain, r: () => number, share: number, fr
   const n = (k: number) => Math.max(1, Math.round(k * share))
   const spot = (rr: () => number, margin = 0.18) => spotFree(rr, margin, free)
   switch (t) {
-    case '평지':
-      for (let i = 0; i < n(7); i++) {
-        const p = spot(r)
-        g.add(mesh(new THREE.ConeGeometry(0.025, 0.12, 4), mat('#e2c35a'), p.x, BASE_H + 0.06, p.z))
-      }
-      for (let i = 0; i < n(2); i++) bush(g, spot(r).x, spot(r).z, 0.6, '#7fae45')
-      break
     case '숲':
     case '정글':
     case '언덕':
     case '산':
       break // 테두리 나무·가운데 언덕/산은 terrainModel이 부품으로 놓는다
-    case '사막':
-      bump(g, -0.15, 0.1, 0.28, 0.1, '#dcc07a')
-      bump(g, 0.2, -0.18, 0.2, 0.08, '#dcc07a')
-      for (let i = 0; i < n(2); i++) {
-        const p = spot(r)
-        g.add(mesh(new THREE.CapsuleGeometry(0.025, 0.1, 2, 5), mat('#4f8a3c'), p.x, BASE_H + 0.08, p.z))
-      }
-      break
-    case '툰드라':
-      for (let i = 0; i < n(5); i++) rock(g, spot(r).x, spot(r).z, 0.8 + r(), '#8e938a')
-      for (let i = 0; i < n(3); i++) bush(g, spot(r).x, spot(r).z, 0.5, '#7d8f6a')
-      break
     case '설원':
-      bump(g, -0.1, 0.1, 0.25, 0.08, '#ffffff')
-      bump(g, 0.22, -0.2, 0.18, 0.06, '#ffffff')
       for (let i = 0; i < n(2); i++) {
         const p = spot(r)
         const t = part('snow_spruce', 0.26 + r() * 0.06)
         t.position.set(p.x, BASE_H, p.z)
         g.add(t)
-      }
-      break
-    case '습지':
-      for (let i = 0; i < n(3); i++) pond(g, 0.08 + r() * 0.06, spot(r).x, spot(r).z)
-      for (let i = 0; i < n(8); i++) {
-        const p = spot(r)
-        g.add(mesh(new THREE.CylinderGeometry(0.006, 0.008, 0.14, 3), mat('#5b7a3a'), p.x, BASE_H + 0.07, p.z))
       }
       break
     case '호수':
@@ -179,8 +162,12 @@ function decorate(g: THREE.Group, t: Terrain, r: () => number, share: number, fr
       palm(g, -0.2, -0.15, 1)
       palm(g, 0.25, -0.2, 0.8)
       break
+    case '평지':
+    case '사막':
+    case '툰드라':
+    case '습지':
     case '해안':
-      break // 바닥판 전체가 바다 (해안선 없이)
+      break // 바닥 그림으로 충분하다 (해안은 바닥판 전체가 바다, 해안선 없이)
   }
 }
 
@@ -249,7 +236,7 @@ const RESOURCE_PART: Record<string, [PartName, number]> = {
   sugar: ['sugar', 0.48],
   banana: ['banana', 0.5],
   cocoa: ['cocoa', 0.5],
-  incense: ['incense', 0.5],
+  incense: ['incense', 0.62],
 }
 
 const at = <T extends THREE.Object3D>(o: T, x: number, y: number, z: number): T => {
@@ -260,43 +247,43 @@ const at = <T extends THREE.Object3D>(o: T, x: number, y: number, z: number): T 
 /** 언덕 높이: 타일 끝 모서리에서 0으로 시작해 가운데로 완만하게 올라간다 (산처럼 뾰족하지 않게) */
 const HILL_H = 0.26
 /** 가운데가 둥글게 부푼 모양 (cos의 0.8제곱: 모서리는 0, 가운데는 넓게 둥글다) */
-const hillH = (x: number, z: number) => HILL_H * (Math.max(0, Math.cos(Math.PI * x)) * Math.max(0, Math.cos(Math.PI * z))) ** 0.8
+const hillH = (x: number, z: number, h = HILL_H) => h * (Math.max(0, Math.cos(Math.PI * x)) * Math.max(0, Math.cos(Math.PI * z))) ** 0.8
+/** 산 밑 바위 기슭 높이 (산 모형이 묻히지 않게 언덕보다 낮다) */
+const FOOT_H = 0.12
 
 /** 타일 윗면 전체를 덮는 언덕 (지형 색, 조금씩 얼룩진 로우폴리) */
-function hillModel(color: string, seed: number): THREE.Mesh {
+function hillModel(ground: Ground, seed: number, top = HILL_H): THREE.Mesh {
   const geo = new THREE.PlaneGeometry(TILE, TILE, 14, 14)
   geo.rotateX(-Math.PI / 2)
   const pos = geo.getAttribute('position')
   const r = rng(seed)
-  const base = new THREE.Color(color)
   const cols: number[] = []
   const c = new THREE.Color()
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i)
     const z = pos.getZ(i)
-    const h = hillH(x, z)
+    const h = hillH(x, z, top)
     const edge = Math.abs(x) > 0.49 || Math.abs(z) > 0.49
-    pos.setY(i, h + (edge ? 0 : (r() - 0.5) * 0.02 * (h / HILL_H + 0.2)))
-    c.copy(base).offsetHSL(0, 0, (r() - 0.5) * 0.05 + (h / HILL_H - 0.6) * 0.16) // 기슭은 어둡게, 꼭대기는 밝게
+    pos.setY(i, h + (edge ? 0 : (r() - 0.5) * 0.02 * (h / top + 0.2)))
+    c.setScalar(Math.min(1, 0.8 + (r() - 0.5) * 0.04 + (h / top) * 0.2)) // 기슭은 어둡게, 꼭대기는 밝게 (바닥 그림에 곱한다)
     cols.push(c.r, c.g, c.b)
   }
   geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3))
   geo.computeVertexNormals()
-  const m = new THREE.Mesh(geo, hillMat)
+  const m = new THREE.Mesh(geo, groundMat(ground, true))
   m.position.y = BASE_H + 0.003
   m.receiveShadow = true
   m.castShadow = true
   return m
 }
-const hillMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true })
 
-/** 언덕 경사면에 바로 박힌 광물 (바위 없이). 덩어리 절반쯤이 땅에 묻힌다 */
-function hillOre(g: THREE.Group, res: string) {
+/** 언덕 경사면(flat이면 평평한 땅)에 바로 박힌 광물 (바위 없이). 덩어리 절반쯤이 땅에 묻힌다 */
+function hillOre(g: THREE.Group, res: string, flat = false) {
   const ore: Record<string, { color: string; metal?: number; emissive?: string; shape: 'gem' | 'chunk' | 'block' }> = {
     iron: { color: '#8a4a33', metal: 0.7, shape: 'chunk' },
     gems: { color: '#e9fbff', metal: 0.2, emissive: '#3c6f80', shape: 'gem' },
     gold: { color: '#f2c230', metal: 0.9, emissive: '#5a4300', shape: 'chunk' },
-    copper: { color: '#c96f3b', metal: 0.75, shape: 'chunk' },
+    copper: { color: '#d0703a', metal: 0.45, emissive: '#3a1606', shape: 'chunk' },
     uranium: { color: '#86ff5c', metal: 0.1, emissive: '#2f9a14', shape: 'gem' },
     coal: { color: '#222222', metal: 0.2, shape: 'chunk' },
     marble: { color: '#f3f1ec', shape: 'block' },
@@ -312,7 +299,7 @@ function hillOre(g: THREE.Group, res: string) {
   ]
   for (const [x, z, k] of spots) {
     if (Math.hypot(x - FRONT.x, z - FRONT.z) < 0.18) continue
-    const y = BASE_H + hillH(x, z)
+    const y = BASE_H + (flat ? -0.012 : hillH(x, z))
     let mm: THREE.Mesh
     if (o.shape === 'block') {
       mm = mesh(new THREE.BoxGeometry(0.11 * k, 0.08 * k, 0.08 * k), m, x, y + 0.01 * k, z)
@@ -389,6 +376,8 @@ function derrick(g: THREE.Group, y: number) {
 /** 자원 하나를 가운데(언덕이면 꼭대기)에 크게 놓는다 */
 function resourceModel(g: THREE.Group, res: string, y: number, sea: boolean, small: boolean, onHill: boolean) {
   if (onHill && hillOre(g, res)) return
+  // 광물은 바위 둔덕 없이 평평한 땅에 바로 박는다 (사용자 요청. 산 위에서만 바위 둔덕에 박는다)
+  if (!sea && y === BASE_H && hillOre(g, res, true)) return
   const k = small ? 0.82 : 1
   const p = RESOURCE_PART[res]
   if (p) {
@@ -445,16 +434,11 @@ function resourceModel(g: THREE.Group, res: string, y: number, sea: boolean, sma
       }
       break
     case 'oil':
-      if (sea) {
-        const deck = mat('#6b6b6b', { rough: 0.6, metal: 0.4 })
-        for (const [dx, dz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) sub.add(mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.1, 5), deck, dx * 0.1, 0.03, dz * 0.1))
-        sub.add(mesh(new THREE.BoxGeometry(0.26, 0.03, 0.26), deck, 0, 0.08, 0))
-        derrick(sub, 0.095)
-      } else {
-        const pool = mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.012, 14), mat('#111111', { rough: 0.1, metal: 0.3 }), 0.04, 0.006, 0.06)
+      // 개발 전에는 검은 기름이 배어 나온 웅덩이(바다는 기름띠)만. 유정은 생물학을 연구하면 oilRig()로 따로 올린다
+      for (const [r, x, z] of sea ? [[0.2, 0, 0], [0.09, 0.2, 0.12], [0.07, -0.17, -0.14]] : [[0.17, 0, 0], [0.07, 0.19, 0.1], [0.05, -0.16, 0.12], [0.06, 0.1, -0.18]]) {
+        const pool = mesh(new THREE.CylinderGeometry(r, r, 0.01, 24), sea ? mat('#1c1812', { rough: 0.05, metal: 0.5, opacity: 0.75 }) : mat('#1a140e', { rough: 0.05, metal: 0.4 }), x, sea ? 0.045 : 0.006, z)
         pool.castShadow = false
         sub.add(pool)
-        derrick(sub, 0)
       }
       break
     case 'aluminum': {
@@ -471,6 +455,74 @@ function resourceModel(g: THREE.Group, res: string, y: number, sea: boolean, sma
   g.add(sub)
 }
 
+/** 석유 유정: 생물학을 연구해 석유가 산출을 내기 시작하면 타일 가운데에 올린다 (바다는 해상 플랫폼) */
+export function oilRig(card: TileCard): THREE.Group {
+  const sub = new THREE.Group()
+  sub.name = 'oilRig'
+  const sea = card.terrains.includes('해안')
+  sub.scale.setScalar(1.15)
+  sub.position.y = centerY(card)
+  if (sea) {
+    const deck = mat('#6b6b6b', { rough: 0.6, metal: 0.4 })
+    for (const [dx, dz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) sub.add(mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.1, 5), deck, dx * 0.1, 0.03, dz * 0.1))
+    sub.add(mesh(new THREE.BoxGeometry(0.26, 0.03, 0.26), deck, 0, 0.08, 0))
+    derrick(sub, 0.095)
+  } else derrick(sub, 0)
+  return sub
+}
+
+/** 개발(관련 기술 연구)하면 광산 건물이 서는 광물 */
+const MINE_RESOURCES = ['gold', 'gems', 'salt', 'copper', 'coal', 'uranium', 'aluminum']
+/** 이 자원 타일을 개발하는 기술 (규칙서 4장: 사치자원은 그 기술, 전략자원은 산출이 늘어나는 기술). 광산·유정이 서는 자원만 */
+export function developTech(res: string | undefined): string | undefined {
+  if (!res || (res !== 'oil' && !MINE_RESOURCES.includes(res))) return undefined
+  const r = RESOURCES[res]
+  return r?.luxuryTech ?? r?.boosts?.[0]?.tech
+}
+
+/** 광물 빛깔 (광산 앞 원석 무더기) */
+const ORE_COLOR: Record<string, { color: string; metal?: number; emissive?: string; gem?: boolean }> = {
+  gold: { color: '#f2c230', metal: 0.9, emissive: '#5a4300' },
+  gems: { color: '#e9fbff', metal: 0.2, emissive: '#3c6f80', gem: true },
+  salt: { color: '#f4f1ea' },
+  copper: { color: '#d0703a', metal: 0.45, emissive: '#3a1606' },
+  coal: { color: '#222222', metal: 0.2 },
+  uranium: { color: '#86ff5c', metal: 0.1, emissive: '#2f9a14', gem: true },
+  aluminum: { color: '#b45a3a' },
+}
+
+/** 광산 본부(VARCO 모형)와 앞쪽 원석 무더기: 관련 기술을 연구해 개발한 광물 타일에 올린다 */
+export function mineModel(card: TileCard): THREE.Group {
+  const g = new THREE.Group()
+  g.name = 'mine'
+  const y = centerY(card)
+  const onTop = y > BASE_H
+  g.add(at(part('mine', onTop ? 0.6 : 0.72), 0.03, y - 0.005, -0.05))
+  const o = ORE_COLOR[card.resource ?? ''] ?? { color: '#888888' }
+  const m = mat(o.color, { rough: o.gem ? 0.15 : 0.5, metal: o.metal ?? 0, emissive: o.emissive })
+  // 오른쪽 앞에 캐낸 원석 무더기 (어떤 광물인지 알아보게)
+  const px = 0.24
+  const pz = 0.24
+  const py = BASE_H + (card.terrains.includes('산') ? hillH(px, pz, FOOT_H) : onTop ? hillH(px, pz) : 0) // 언덕·산은 기슭 경사면 위
+  for (let i = 0; i < 9; i++) {
+    const a = i * 2.4
+    const d = i === 0 ? 0 : 0.035 + (i % 3) * 0.02
+    const size = 0.035 - (i % 3) * 0.006
+    const geo = o.gem ? new THREE.OctahedronGeometry(size, 0) : new THREE.DodecahedronGeometry(size, 0)
+    const c = mesh(geo, m, px + Math.cos(a) * d, py + size * 0.6 + (i === 0 ? 0.02 : 0), pz + Math.sin(a) * d)
+    c.rotation.set(i, i * 1.7, 0)
+    g.add(c)
+  }
+  return g
+}
+
+/** 타일 가운데 자원이 놓이는 높이 (언덕·산이면 꼭대기) */
+function centerY(card: TileCard): number {
+  if (card.terrains.includes('산')) return BASE_H + 0.36
+  if (card.terrains.includes('언덕')) return BASE_H + HILL_H
+  return BASE_H
+}
+
 /** 지형 타일 하나 */
 export function terrainModel(card: TileCard): THREE.Group {
   const g = new THREE.Group()
@@ -478,14 +530,14 @@ export function terrainModel(card: TileCard): THREE.Group {
   const has = (t: Terrain) => terrains.includes(t)
   const sea = has('해안')
   const hill = has('언덕') && !has('산')
-  g.add(sea ? base(WATER, '#2f6f9f', true) : base(TOP[has('숲') && !hill ? '숲' : terrains[0]]))
+  g.add(base(sea ? 'sea' : GROUND[has('숲') && !hill ? '숲' : terrains[0]]))
   const r = rng(card.id + 1)
   const share = terrains.length > 1 ? 0.55 : 1
   const centerUsed = !!card.resource || hill || has('산')
   const free: Free = (x, z) => Math.hypot(x - FRONT.x, z - FRONT.z) > 0.2 && (!centerUsed || Math.hypot(x, z) > 0.28)
   // 언덕은 윗면 전체를 덮으므로 다른 지형의 바닥 장식은 생략하고 언덕 색으로 지형을 나타낸다
   if (!hill) for (const t of terrains) decorate(g, t, r, share, free)
-  else g.add(hillModel(has('사막') ? '#d9bd78' : has('툰드라') ? '#9fae92' : has('정글') ? '#4f9a3f' : '#7fb04e', card.id + 3))
+  else g.add(hillModel(has('사막') ? 'desert' : has('툰드라') ? 'tundra' : has('정글') ? 'jungle' : has('설원') ? 'snow' : 'hill', card.id + 3))
   if (has('숲') || has('정글')) {
     const { kinds, tint } = treeKinds(terrains)
     const before = g.children.length
@@ -493,57 +545,55 @@ export function terrainModel(card: TileCard): THREE.Group {
     if (!centerUsed) treeFill(g, r, kinds, tint)
     if (hill) for (const t of g.children.slice(before)) t.position.y = BASE_H + hillH(t.position.x, t.position.z) - 0.01
   }
-  let topY = BASE_H
+  const topY = centerY(card)
   if (has('산')) {
-    g.add(at(part('mountain', 0.74), 0, BASE_H - 0.005, -0.03))
-    topY = BASE_H + 0.3
-  } else if (hill) topY = BASE_H + HILL_H
-  if (card.resource) resourceModel(g, card.resource, topY, sea, topY > BASE_H, hill)
+    // 언덕처럼 타일 끝 모서리부터 바위 기슭이 오르고, 그 위에 산 모형이 솟는다 (모형 밑동은 기슭에 묻힌다)
+    g.add(hillModel('mountain', card.id + 3, FOOT_H))
+    g.add(at(part('mountain', 0.84), 0, BASE_H + 0.03, -0.03))
+  }
+  if (card.resource) {
+    // 자원 모형은 'ore' 묶음에 넣는다: 광산이 서면 WorldScene이 이 묶음을 감춘다
+    const ore = new THREE.Group()
+    ore.name = 'ore'
+    resourceModel(ore, card.resource, topY, sea, topY > BASE_H, hill)
+    g.add(ore)
+  }
   marker(g, card)
   return g
 }
 
-/** 도시 타일: 지형 위에 성벽과 집들, 깃발 */
-export function cityModel(card: TileCard, color: string): THREE.Group {
+/** 성 모형(VARCO)에서 가장 높은 탑 꼭대기의 높이 (모형 크기 1 기준) */
+const CASTLE_TOP = 0.62
+
+/**
+ * 도시 타일: 지형 바닥 위에 성(VARCO 모형)과 주인 색 깃발. 수도는 크게, 두 번째 도시는 작게.
+ * 성은 'castle' 묶음에 들어 있어, 도시를 막 세웠을 때 WorldScene이 땅에서 솟아오르게 한다.
+ */
+export function cityModel(card: TileCard, color: string, capital = true): THREE.Group {
   const g = new THREE.Group()
   const terrains = card.terrains.length ? card.terrains : (['평지'] as Terrain[])
-  g.add(base(TOP[terrains[0]]))
-  const r = rng(card.id + 7)
-  // 성벽
-  const wall = mat('#cfc3a6')
-  const w = 0.78
-  for (const [x, z, sx, sz] of [
-    [0, -w / 2, w, 0.05],
-    [0, w / 2, w, 0.05],
-    [-w / 2, 0, 0.05, w],
-    [w / 2, 0, 0.05, w],
-  ] as const) g.add(mesh(new THREE.BoxGeometry(sx, 0.1, sz), wall, x, BASE_H + 0.05, z))
-  for (const [x, z] of [[-w / 2, -w / 2], [w / 2, -w / 2], [-w / 2, w / 2], [w / 2, w / 2]] as const) {
-    g.add(mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.18, 6), wall, x, BASE_H + 0.09, z))
-  }
-  // 집들
-  const walls = ['#f1e6cc', '#e8dcc0', '#f6efe0']
-  for (let i = 0; i < 7; i++) {
-    const a = (i / 7) * Math.PI * 2 + r() * 0.4
-    const d = 0.18 + r() * 0.1
-    const x = Math.cos(a) * d
-    const z = Math.sin(a) * d
-    const s = 0.08 + r() * 0.04
-    g.add(mesh(new THREE.BoxGeometry(s, s * 0.9, s), mat(walls[i % 3]), x, BASE_H + s * 0.45, z))
-    const roof = mesh(new THREE.ConeGeometry(s * 0.78, s * 0.7, 4), mat('#b5523b'), x, BASE_H + s * 0.9 + s * 0.35, z)
-    roof.rotation.y = Math.PI / 4
-    g.add(roof)
-  }
-  // 가운데 탑과 깃발
-  g.add(mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.3, 8), mat('#e2d6b8'), 0, BASE_H + 0.15, 0))
-  g.add(mesh(new THREE.ConeGeometry(0.09, 0.12, 8), mat('#8a3a2a'), 0, BASE_H + 0.36, 0))
-  g.add(mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.36, 4), mat('#3a3a3a'), 0.02, BASE_H + 0.56, 0))
-  const flag = mesh(new THREE.BoxGeometry(0.16, 0.09, 0.01), mat(color, { rough: 0.6 }), 0.1, BASE_H + 0.68, 0)
+  g.add(base(GROUND[terrains[0]]))
+  const size = capital ? 0.92 : 0.74
+  const castle = new THREE.Group()
+  castle.name = 'castle'
+  castle.position.y = BASE_H - 0.004
+  const c = part('castle', size)
+  c.rotation.y = CASTLE_TURN
+  castle.add(c)
+  // 가운데 탑 위 깃발
+  const top = size * CASTLE_TOP
+  castle.add(mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.2, 5), mat('#3a3a3a'), 0, top + 0.1, 0))
+  const flag = new THREE.Group()
   flag.name = 'flag'
-  g.add(flag)
+  flag.position.set(0, top + 0.16, 0)
+  flag.add(mesh(new THREE.BoxGeometry(0.15, 0.085, 0.008), mat(color, { rough: 0.6 }), 0.078, 0, 0))
+  castle.add(flag)
+  g.add(castle)
   marker(g, card)
   return g
 }
+/** 성문이 보는 사람 쪽(+z)을 보도록 돌리는 각도 */
+const CASTLE_TURN = 0
 
 /** 문명 색 (자리 순서) */
 export const PLAYER_COLORS = ['#d23b3b', '#2f6fd6', '#e0a526', '#2fa05a', '#8b4fc9']
@@ -558,7 +608,7 @@ export function unitsModel(card: TileCard, workerColor?: string, flagColor?: str
   g.name = 'units'
   const sea = card.terrains.includes('해안')
   const t = card.terrains
-  const lift = t.includes('산') ? 0.04 : t.includes('언덕') ? hillH(FRONT.x, FRONT.z) : 0
+  const lift = t.includes('산') ? hillH(FRONT.x, FRONT.z, FOOT_H) + 0.02 : t.includes('언덕') ? hillH(FRONT.x, FRONT.z) : 0
   const y = BASE_H + lift
   g.position.set(FRONT.x, 0, FRONT.z)
   if (workerColor) {

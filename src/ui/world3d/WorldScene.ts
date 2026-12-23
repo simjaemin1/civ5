@@ -3,12 +3,13 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { Declaration, Player } from '../../engine'
 import { playerSpots, spotsCenter, worldSpots } from './layout'
 import type { TileSpot } from './layout'
-import { PLAYER_COLORS, cityModel, dimModel, frameModel, terrainModel, unitsModel } from './models'
+import { PLAYER_COLORS, cityModel, developTech, dimModel, frameModel, mineModel, oilRig, terrainModel, unitsModel } from './models'
 import { thud } from './thud'
 
 const DROP_FROM = 7
 const GRAVITY = 32
 /** 새 타일 여러 장이 한꺼번에 생기면 이 간격으로 차례차례 떨어진다 (초) */
+const RAISE_TIME = 1.3
 const STAGGER = 0.28
 /** 누른 뒤 이만큼(px) 넘게 끌면 카메라 돌리기로 보고 누름으로 치지 않는다 */
 const CLICK_SLOP = 6
@@ -39,6 +40,8 @@ interface TileObj {
   squash?: number
   /** 사라지는 중 (원자폭탄 등) */
   vanish?: number
+  /** 도시를 막 세웠을 때 성이 땅에서 솟아오르는 시간 (착지 뒤 시작) */
+  build?: number
   /** 일꾼·장군·깃발·테두리처럼 상태에 따라 매번 다시 놓는 것 */
   extras: THREE.Object3D[]
   /** 고른 타일은 살짝 들어 올린다 */
@@ -76,7 +79,7 @@ export class WorldScene {
   /** 문명별 섬 가운데와 크기 */
   private centers = new Map<number, { x: number; z: number; span: number }>()
   private hoverId: number | null = null
-  private dustGeo = new THREE.IcosahedronGeometry(0.05, 0)
+  private dustGeo = new THREE.SphereGeometry(0.05, 10, 8)
   private dustMat = new THREE.MeshStandardMaterial({ color: '#b59a74', roughness: 1, transparent: true })
   private camTarget = new THREE.Vector3()
   /** 영토가 화면에 꽉 차는 카메라 거리 */
@@ -215,11 +218,19 @@ export class WorldScene {
       seen.add(id)
       let o = this.tiles.get(id)
       if (!o) {
-        const group = s.tile.role === 'city' ? cityModel(s.tile.card, color) : terrainModel(s.tile.card)
+        const city = s.tile.role === 'city'
+        const capital = t.player.cities[0]?.id === s.cityId
+        const group = city ? cityModel(s.tile.card, color, capital) : terrainModel(s.tile.card)
         group.userData.cardId = id
         this.scene.add(group)
         o = { id, group, extras: [], lift: 0, liftTo: 0 }
-        if (opts.isNew ? opts.isNew(s.playerId, id) : true) o.drop = { delay: order++ * STAGGER, y: DROP_FROM, vy: 0, bounced: false }
+        if (opts.isNew ? opts.isNew(s.playerId, id) : true) {
+          o.drop = { delay: order++ * STAGGER, y: DROP_FROM, vy: 0, bounced: false }
+          if (city) {
+            o.build = 0
+            group.getObjectByName('castle')?.scale.set(1, 0.001, 1)
+          }
+        }
         this.tiles.set(id, o)
       }
       o.group.position.x = s.x
@@ -268,6 +279,12 @@ export class WorldScene {
     // 장군은 깃발로 그린다: 상대가 점령한 타일이면 그 문명 색 깃발, 내 장군이면 내 색 깃발
     const flag = occupied ? PLAYER_COLORS[(t.players[s.tile.occupiedBy!]?.id ?? 0) % PLAYER_COLORS.length] : general ? color : undefined
     if (worker || flag) o.extras.push(unitsModel(s.tile.card, worker ? color : undefined, flag))
+    // 관련 기술을 연구해 개발한 자원: 석유는 유정, 광물은 광산 본부로 바뀐다 (원석은 감춘다)
+    const tech = developTech(s.tile.card.resource)
+    const developed = !!tech && t.player.techs.includes(tech)
+    if (developed) o.extras.push(s.tile.card.resource === 'oil' ? oilRig(s.tile.card) : mineModel(s.tile.card))
+    const ore = o.group.getObjectByName('ore')
+    if (ore) ore.visible = !(developed && s.tile.card.resource !== 'oil')
     const mark = t.mark?.(s.cityId, id) ?? null
     const targeted = t.declarations?.some((d) => (d.kind === 'retake' ? d.attackerId : d.defenderId) === t.player.id && d.cityId === s.cityId && d.tileId === id)
     if (mark === 'selected') o.extras.push(frameModel('#3ddc6a', 0.07))
@@ -309,6 +326,31 @@ export class WorldScene {
       m.position.set(o.group.position.x + Math.cos(a) * 0.5, 0.08, o.group.position.z + Math.sin(a) * 0.5)
       this.scene.add(m)
       this.dust.push({ mesh: m, vel: new THREE.Vector3(Math.cos(a) * (1 + Math.random()), 0.6 + Math.random() * 0.8, Math.sin(a) * (1 + Math.random())), life: 0.7 })
+    }
+  }
+
+  /** 성이 땅에서 솟아오른다: 흙먼지를 뿜으며 자라다가 살짝 넘쳤다 제자리 */
+  private raise(o: TileObj, dt: number) {
+    const castle = o.group.getObjectByName('castle')
+    const before = o.build!
+    o.build = before + dt
+    const k = Math.min(1, o.build / RAISE_TIME)
+    const back = 1.6 // 끝에서 살짝 넘쳤다 돌아오는 정도
+    const e = 1 + (back + 1) * (k - 1) ** 3 + back * (k - 1) ** 2
+    castle?.scale.set(1, Math.max(0.001, e), 1)
+    // 오르는 동안 성 둘레에서 흙먼지가 피어오른다
+    if (Math.floor(before / 0.08) !== Math.floor(o.build / 0.08) && k < 0.85) {
+      for (let i = 0; i < 4; i++) {
+        const m = new THREE.Mesh(this.dustGeo, this.dustMat.clone())
+        const a = Math.random() * Math.PI * 2
+        m.position.set(o.group.position.x + Math.cos(a) * 0.38, 0.3, o.group.position.z + Math.sin(a) * 0.38)
+        this.scene.add(m)
+        this.dust.push({ mesh: m, vel: new THREE.Vector3(Math.cos(a) * 0.5, 0.5 + Math.random() * 0.5, Math.sin(a) * 0.5), life: 0.6 })
+      }
+    }
+    if (k >= 1) {
+      castle?.scale.set(1, 1, 1)
+      o.build = undefined
     }
   }
 
@@ -400,6 +442,7 @@ export class WorldScene {
         this.tiles.delete(o.id)
       }
     }
+    if (o.build !== undefined && !o.drop && o.squash === undefined) this.raise(o, dt)
     for (const c of o.group.children) {
       if (c.name === 'gem') {
         c.rotation.y = time * 1.5

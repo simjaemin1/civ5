@@ -3,10 +3,10 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import tilesData from '../../engine/data/tiles.json'
 import type { TileCard, Terrain } from '../../engine'
-import { PLAYER_COLORS, terrainModel, unitsModel } from './models'
+import { PLAYER_COLORS, cityModel, mineModel, oilRig, terrainModel, unitsModel } from './models'
 import { preloadParts } from './parts'
 
-type Item = { card: TileCard; label: string; worker?: string; flag?: string }
+type Item = { card: TileCard; label: string; worker?: string; flag?: string; city?: 'capital' | 'second'; rig?: boolean; mine?: boolean }
 
 const card = (id: number, terrains: Terrain[], resource?: string): TileCard => ({ id, terrains, resource, printed: {} }) as TileCard
 
@@ -23,7 +23,15 @@ function items(): Item[] {
   }
   out.sort((a, b) => a.label.localeCompare(b.label))
   const n = 1000
-  out.push(
+  // 도시·유닛 예시는 맨 앞(왼쪽 위)에 둔다
+  out.unshift(
+    { card: card(n + 5, ['평지']), label: '수도 = 성 (세울 때 땅에서 솟아오름)', city: 'capital' },
+    { card: card(n + 6, ['사막']), label: '두 번째 도시 = 작은 성', city: 'second' },
+    { card: card(n + 7, ['사막'], 'oil'), label: '석유 + 생물학 연구 뒤 = 유정', rig: true },
+    { card: card(n + 8, ['해안'], 'oil'), label: '바다 석유 + 생물학 연구 뒤 = 해상 플랫폼', rig: true },
+    { card: card(n + 9, ['평지'], 'gold'), label: '황금 + 광업 연구 뒤 = 광산', mine: true },
+    { card: card(n + 10, ['언덕'], 'copper'), label: '언덕 구리 + 청동기술 연구 뒤 = 광산', mine: true },
+    { card: card(n + 11, ['툰드라'], 'uranium'), label: '우라늄 + 원자론 연구 뒤 = 광산', mine: true },
     { card: card(n, ['평지'], 'horse'), label: '일꾼 무리 (평지)', worker: PLAYER_COLORS[0] },
     { card: card(n + 1, ['숲']), label: '일꾼 무리 (숲)', worker: PLAYER_COLORS[1] },
     { card: card(n + 2, ['해안'], 'fish'), label: '일꾼 = 배 (바다)', worker: PLAYER_COLORS[2] },
@@ -51,7 +59,9 @@ export function TileGallery({ onBack }: { onBack: () => void }) {
     const sun = new THREE.DirectionalLight('#ffffff', 2.2)
     sun.castShadow = true
     sun.shadow.mapSize.set(4096, 4096)
-    const list = items()
+    // ?q=산 처럼 주면 이름에 그 글자가 든 타일만 늘어놓는다
+    const filter = new URLSearchParams(location.search).get('q')
+    const list = items().filter((it) => !filter || it.label.includes(filter))
     const cols = Math.ceil(Math.sqrt(list.length * 1.4))
     const rows = Math.ceil(list.length / cols)
     const gap = 1.25
@@ -62,8 +72,14 @@ export function TileGallery({ onBack }: { onBack: () => void }) {
     scene.add(sun, sun.target)
     const picks: THREE.Object3D[] = []
     list.forEach((it, i) => {
-      const g = terrainModel(it.card)
+      const g = it.city ? cityModel(it.card, PLAYER_COLORS[0], it.city === 'capital') : terrainModel(it.card)
       if (it.worker || it.flag) g.add(unitsModel(it.card, it.worker, it.flag))
+      if (it.rig) g.add(oilRig(it.card))
+      if (it.mine) {
+        g.add(mineModel(it.card))
+        const ore = g.getObjectByName('ore')
+        if (ore) ore.visible = false
+      }
       g.position.set(((i % cols) - (cols - 1) / 2) * gap, 0, (Math.floor(i / cols) - (rows - 1) / 2) * gap)
       g.userData.label = it.label
       scene.add(g)
@@ -100,8 +116,14 @@ export function TileGallery({ onBack }: { onBack: () => void }) {
     }
     renderer.domElement.addEventListener('pointermove', onMove)
     let raf = 0
+    const t0 = performance.now()
+    const castles = picks.map((g) => g.getObjectByName('castle')).filter((c) => !!c)
     const loop = () => {
       raf = requestAnimationFrame(loop)
+      // 성이 솟아오르는 모습을 4초마다 다시 보여 준다 (WorldScene.raise와 같은 곡선)
+      const k = Math.min(1, (((performance.now() - t0) / 1000) % 4) / 1.3)
+      const e = 1 + 2.6 * (k - 1) ** 3 + 1.6 * (k - 1) ** 2
+      for (const c of castles) c.scale.set(1, Math.max(0.001, e), 1)
       renderer.render(scene, camera)
     }
     loop()
