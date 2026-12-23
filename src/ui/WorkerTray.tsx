@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Player, TurnYields } from '../engine'
 import { happiness, totalWorkers } from '../engine'
@@ -7,30 +7,11 @@ import type { Growth } from './growth'
 import { CityTag, Icon, Res } from './icons'
 import { hoverTile, setWorkerAnchor, tileAt } from './workerDrag'
 import { usePrefs } from './prefsStore'
+import { useWorkerToken } from './useWorkerToken'
 import type { TileTarget } from './workerDrag'
 
-/** 육상 일꾼 3D 모형을 찍은 토큰 그림 (three.js는 필요할 때만 불러온다). 찍기 전에는 동그란 일꾼 아이콘 */
-let tokenUrl: string | null = null
-function useWorkerToken(): string | null {
-  const [url, setUrl] = useState(tokenUrl)
-  useEffect(() => {
-    if (url) return
-    let live = true
-    import('./world3d/workerToken')
-      .then((m) => m.workerTokenImage())
-      .then((u) => {
-        tokenUrl = u
-        if (live) setUrl(u)
-      })
-      .catch(() => {}) // WebGL이 없으면 아이콘 그대로
-    return () => {
-      live = false
-    }
-  }, [url])
-  return url
-}
 
-function Worker({ url, size }: { url: string | null; size: number }) {
+export function Worker({ url, size }: { url: string | null; size: number }) {
   return url ? <img className="worker3d" src={url} width={size} height={size} alt="" draggable={false} /> : <Icon name="worker" size={size} />
 }
 
@@ -217,7 +198,7 @@ export function WorkerTray({ player, yields, place }: Props) {
                   <Worker url={url} size={52} />
                 </button>
               ))}
-              {scout > 0 && (
+              {scout > 0 && !place && (
                 <span className="token busy" title="정찰·맡아둔 타일에 쓰는 일꾼">
                   🔭
                 </span>
