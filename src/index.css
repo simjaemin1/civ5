@@ -1256,3 +1256,14 @@ body.build-full .world-mode .side { margin-left: auto; }
 .scout-ask p { margin: 0 0 12px; line-height: 1.6; }
 .scout-ask .row { justify-content: center; gap: 10px; }
 .scout-ask button { min-width: 88px; }
+/* 정찰 칸: 맡아둔 타일 위에 일꾼 (이번 차례에 정찰했으면 검게 묶임, 다음 차례엔 끌어 빼서 돌려받음) */
+.scout-slot.has-tile { width: auto; min-width: 150px; }
+.scout-held { position: relative; display: flex; justify-content: center; }
+.scout-cards { gap: 8px; }
+.scout-card { display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--ink); }
+.scout-card button { font-size: 12px; padding: 2px 8px; }
+.scout-worker { position: absolute; right: -10px; bottom: -6px; touch-action: none; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.6)); }
+.scout-worker.locked { filter: grayscale(1) brightness(0.32) drop-shadow(0 3px 4px rgba(0, 0, 0, 0.6)); cursor: not-allowed; }
+.scout-worker.live { cursor: grab; animation: scout-wiggle 1.6s ease-in-out infinite; }
+.scout-worker.live:active { cursor: grabbing; }
+@keyframes scout-wiggle { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }

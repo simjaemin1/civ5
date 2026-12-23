@@ -1,11 +1,10 @@
 import { CityTag } from '../icons'
 import { Overlay } from '../Overlay'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Placement } from '../../engine'
 import { apply, civById, declarationTargets, totalWorkers, RuleError } from '../../engine'
 import { Board } from '../Board'
 import { TileView } from '../TileView'
-import { ScoutBox } from './ScoutBox'
 import { RecallBox } from './RecallBox'
 import { deckSize } from '../gameInfo'
 import type { PanelProps } from './types'
@@ -133,6 +132,20 @@ export function PlacePanel({ game, player, dispatch }: PanelProps) {
     setPlaced(next)
   }
 
+  // 정찰 칸에 일꾼을 놓아 정찰하면 본 타일을 바로 맡아둔다 (나침반으로 2장을 봤으면 정찰 칸에서 고른다)
+  const autoHold = useRef(false)
+  useEffect(() => {
+    if (!autoHold.current || !player.scouting || player.held) return
+    if (player.scoutedExtra) {
+      autoHold.current = false
+      return
+    }
+    if (player.scouted) {
+      autoHold.current = false
+      dispatch({ type: 'holdScouted', tileId: player.scouted.id })
+    }
+  }, [player.scouting, player.held, player.scouted, player.scoutedExtra, dispatch])
+
   /** 3D 지도에서 올린 일꾼을 다른 타일로 끌어 옮긴다 (옮긴 일꾼은 가장 나중에 올린 일꾼이 된다) */
   const moveWorker = (fromTile: number, toCityId: number, toTile: number) => {
     if (!placed.has(fromTile) || placed.has(toTile) || generals.has(toTile)) return
@@ -177,7 +190,9 @@ export function PlacePanel({ game, player, dispatch }: PanelProps) {
       }
     },
     scout: (cityId) => {
-      if (canScout.ok) dispatch({ type: 'scout', ...(player.cities.length > 1 ? { cityId } : {}) })
+      if (!canScout.ok) return
+      autoHold.current = true // 정찰한 타일은 기본으로 맡아둔다 (사용자 결정. 나침반이면 2장 중 고른다)
+      dispatch({ type: 'scout', ...(player.cities.length > 1 ? { cityId } : {}) })
     },
     scoutCity: player.scoutCity ?? undefined,
   }
@@ -297,8 +312,14 @@ export function PlacePanel({ game, player, dispatch }: PanelProps) {
             </label>
           </p>
         )}
-        <ScoutSlot canScout={canScout} busy={!!(player.scouting || player.held)} compass={player.techs.includes('compass')} />
-        <ScoutBox game={game} player={player} dispatch={dispatch} canScout={canScout} noButton />
+        <ScoutSlot
+          player={player}
+          round={game.round}
+          canScout={canScout}
+          compass={player.techs.includes('compass')}
+          onHold={(tileId) => dispatch({ type: 'holdScouted', tileId })}
+          onRelease={() => dispatch({ type: 'releaseHeld' })}
+        />
         <RecallBox game={game} player={player} dispatch={dispatch} />
         {warHint && <p className="war-hint">⚔ {warHint}</p>}
         <div className="row place-confirm">
