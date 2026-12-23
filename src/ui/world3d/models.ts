@@ -285,6 +285,7 @@ function hillOre(g: THREE.Group, res: string, flat = false) {
     gold: { color: '#f2c230', metal: 0.9, emissive: '#5a4300', shape: 'chunk' },
     copper: { color: '#d0703a', metal: 0.45, emissive: '#3a1606', shape: 'chunk' },
     uranium: { color: '#86ff5c', metal: 0.1, emissive: '#2f9a14', shape: 'gem' },
+    aluminum: { color: '#dde2e8', metal: 0.6, emissive: '#22262c', shape: 'chunk' }, // 문명 5처럼 은회색 금속 덩어리 (붉은 구덩이는 구리와 헷갈려서 바꿈)
     salt: { color: '#f6f3ee', metal: 0.15, emissive: '#2c2824', shape: 'chunk' }, // 흰 암염 덩어리 (다른 광물처럼 땅에 박는다)
     coal: { color: '#3a3a3f', metal: 0.55, emissive: '#060608', shape: 'chunk' }, // 윤이 나는 검은 덩어리 (너무 검으면 면이 안 보여 납작해 보인다)
     marble: { color: '#f3f1ec', shape: 'block' },
@@ -425,14 +426,6 @@ function resourceModel(g: THREE.Group, res: string, y: number, sea: boolean, sma
         sub.add(pool)
       }
       break
-    case 'aluminum': {
-      // 붉은 보크사이트 노천 광산: 바깥에서 안으로 내려가는 계단
-      // 점 순서는 바깥 → 안 (반대로 두면 면이 아래를 봐서 위에서 안 보인다)
-      const prof: [number, number][] = [[0.32, 0.0], [0.28, 0.1], [0.22, 0.1], [0.22, 0.07], [0.15, 0.07], [0.15, 0.04], [0.08, 0.04], [0.08, 0.012], [0, 0.012]]
-      const pit = mesh(new THREE.LatheGeometry(prof.map(([a, b]) => new THREE.Vector2(a, b)), 12), mat('#b45a3a'))
-      sub.add(pit)
-      break
-    }
     default:
       return
   }
@@ -482,7 +475,7 @@ const ORE_COLOR: Record<string, { color: string; metal?: number; emissive?: stri
   copper: { color: '#d0703a', metal: 0.45, emissive: '#3a1606' },
   coal: { color: '#3a3a3f', metal: 0.55, emissive: '#060608' },
   uranium: { color: '#86ff5c', metal: 0.1, emissive: '#2f9a14', gem: true },
-  aluminum: { color: '#b45a3a' },
+  aluminum: { color: '#dde2e8', metal: 0.6, emissive: '#22262c' },
 }
 
 /** 노란 바탕에 검은 방사능 기호 두 개 (드럼통 옆면을 한 바퀴 감는다) */
