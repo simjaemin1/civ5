@@ -17,10 +17,11 @@ interface Props {
   onTileLab?: () => void
   /** 3D 지형 시연 */
   onWorldLab?: () => void
+  onTileGallery?: () => void
 }
 
 /** 시작 화면: 문명과 사람/AI를 고른다 (2~6명) */
-export function SetupScreen({ onStart, onResume, onOnline, onLab, onTileLab, onWorldLab }: Props) {
+export function SetupScreen({ onStart, onResume, onOnline, onLab, onTileLab, onWorldLab, onTileGallery }: Props) {
   const [seats, setSeats] = useState<Seat[]>([
     { civId: 'korea', ai: false },
     { civId: 'russia', ai: true },
@@ -55,6 +56,11 @@ export function SetupScreen({ onStart, onResume, onOnline, onLab, onTileLab, onW
       {onWorldLab && (
         <p>
           <button onClick={onWorldLab}>🗺 3D 지형 시연 (시제품: 지형이 떨어져 붙는 3D 영토)</button>
+        </p>
+      )}
+      {onTileGallery && (
+        <p>
+          <button onClick={onTileGallery}>🧩 3D 타일 도감 (모든 지형+자원 조합)</button>
         </p>
       )}
       <div className="scroll">

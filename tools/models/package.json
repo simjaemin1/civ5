@@ -1,0 +1,13 @@
+{
+  "name": "civ5-model-tools",
+  "private": true,
+  "type": "module",
+  "description": "VARCO 3D에서 받은 GLB를 웹용으로 줄인다 (게임 npm install과 따로)",
+  "dependencies": {
+    "@gltf-transform/core": "^4.5.0",
+    "@gltf-transform/extensions": "^4.5.0",
+    "@gltf-transform/functions": "^4.5.0",
+    "meshoptimizer": "^1.2.0",
+    "sharp": "^0.35.0"
+  }
+}
