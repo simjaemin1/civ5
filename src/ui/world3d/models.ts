@@ -285,6 +285,7 @@ function hillOre(g: THREE.Group, res: string, flat = false) {
     gold: { color: '#f2c230', metal: 0.9, emissive: '#5a4300', shape: 'chunk' },
     copper: { color: '#d0703a', metal: 0.45, emissive: '#3a1606', shape: 'chunk' },
     uranium: { color: '#86ff5c', metal: 0.1, emissive: '#2f9a14', shape: 'gem' },
+    salt: { color: '#f6f3ee', metal: 0.15, emissive: '#2c2824', shape: 'chunk' }, // 흰 암염 덩어리 (다른 광물처럼 땅에 박는다)
     coal: { color: '#3a3a3f', metal: 0.55, emissive: '#060608', shape: 'chunk' }, // 윤이 나는 검은 덩어리 (너무 검으면 면이 안 보여 납작해 보인다)
     marble: { color: '#f3f1ec', shape: 'block' },
     stone: { color: '#a09c94', shape: 'block' },
@@ -415,11 +416,6 @@ function resourceModel(g: THREE.Group, res: string, y: number, sea: boolean, sma
       break
     case 'stone':
       blocks(sub, 0, '#a09c94')
-      break
-    case 'salt':
-      for (const [x, z, s] of [[-0.1, -0.04, 1.2], [0.1, -0.06, 1], [0, 0.12, 0.9]] as const) {
-        sub.add(mesh(new THREE.ConeGeometry(0.1 * s, 0.14 * s, 8), mat('#f8f8f4', { rough: 0.7 }), x, 0.07 * s, z))
-      }
       break
     case 'oil':
       // 개발 전에는 검은 기름이 배어 나온 웅덩이(바다는 기름띠)만. 유정은 생물학을 연구하면 oilRig()로 따로 올린다

@@ -32,6 +32,7 @@ function items(): Item[] {
     { card: card(n + 9, ['평지'], 'gold'), label: '황금 + 광업 연구 뒤 = 광산', mine: true },
     { card: card(n + 10, ['언덕'], 'copper'), label: '언덕 구리 + 청동기술 연구 뒤 = 광산', mine: true },
     { card: card(n + 11, ['평지'], 'uranium'), label: '우라늄 + 원자론 연구 뒤 = 방사능 드럼통', mine: true },
+    { card: card(n + 14, ['평지'], 'salt'), label: '소금 + 채광 연구 뒤 = 광산 본부', mine: true },
     { card: card(n + 12, ['언덕'], 'coal'), label: '석탄 + 산업화 연구 뒤 = 공장', mine: true },
     { card: card(n + 13, ['사막'], 'aluminum'), label: '알루미늄 + 전기 연구 뒤 = 연구소', mine: true },
     { card: card(n, ['평지'], 'horse'), label: '일꾼 무리 (평지)', worker: PLAYER_COLORS[0] },
