@@ -76,7 +76,8 @@ export function TileGallery({ onBack }: { onBack: () => void }) {
     sun.shadow.mapSize.set(4096, 4096)
     // ?q=산 처럼 주면 이름에 그 글자가 든 타일만 늘어놓는다
     const filter = new URLSearchParams(location.search).get('q')
-    const list = items().filter((it) => !filter || it.label.includes(filter))
+    // &q=산|호수 처럼 |로 나누면 그중 하나라도 들어간 것
+    const list = items().filter((it) => !filter || filter.split('|').some((f) => it.label.includes(f)))
     const cols = Math.ceil(Math.sqrt(list.length * 1.4))
     const rows = Math.ceil(list.length / cols)
     const gap = 1.25

@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { RESOURCES, type TileCard, type Terrain } from '../../engine'
-import { part, type PartName } from './parts'
+import { clipPart, part, type PartName } from './parts'
 
 /**
  * 지형 타일·도시·일꾼의 3D 모형. 타일은 부품을 조립해 만든다:
@@ -790,6 +790,12 @@ export function terrainModel(card: TileCard): THREE.Group {
   const terrains = card.terrains.length ? card.terrains : (['평지'] as Terrain[])
   const has = (t: Terrain) => terrains.includes(t)
   const sea = has('해안')
+  // 자연경관: 타일 윗면 전체가 경관 디오라마 모형 (VARCO, 자기 땅까지 그려져 있다)
+  if (card.wonder && WONDER_PART[card.wonder]) {
+    g.add(base(WONDER_PART[card.wonder][3]))
+    wonderModel(g, card)
+    return g
+  }
   const hill = has('언덕') && !has('산')
   g.add(base(sea ? 'sea' : GROUND[has('숲') && !hill ? '숲' : terrains[0]]))
   const r = rng(card.id + 1)
@@ -823,6 +829,69 @@ export function terrainModel(card: TileCard): THREE.Group {
   }
   marker(g, card)
   return g
+}
+
+/** 자연경관 디오라마 모형 (VARCO): 부품 이름, 가로·세로 비율(가장 긴 변 = 1, 모형마다 잰 값), 가장자리에 비칠 바닥판 그림. 타일 윗면을 꽉 채우게 늘린다 */
+const WONDER_PART: Record<string, [PartName, number, number, Ground]> = {
+  kilimanjaro: ['kilimanjaro', 1, 0.983, 'desert'],
+  eldorado: ['eldorado', 1, 0.963, 'jungle'],
+  old_faithful: ['old_faithful', 1, 0.995, 'desert'],
+  king_solomons_mines: ['solomon', 0.929, 1, 'desert'],
+  lake_victoria: ['victoria', 0.972, 1, 'sea'],
+  great_barrier_reef: ['reef', 0.998, 1, 'sea'],
+}
+
+/** 디오라마를 타일보다 이만큼 크게 늘린다 (튀어나온 나무·산호 때문에 판이 조금 작다). 타일 밖으로 넘친 부분은 잘라 낸다 */
+const WONDER_OVER = 1.08
+
+/** 자연경관 타일: 디오라마를 바닥판 위에 얹는다 (자기 흙 옆면은 바닥판 속에 묻는다. 올드 페이스풀은 간헐천 물기둥, 대보초는 바닷물도) */
+function wonderModel(g: THREE.Group, card: TileCard) {
+  const w = WONDER_PART[card.wonder ?? '']
+  if (!w) return
+  const sx = (TILE * WONDER_OVER) / w[1]
+  const sz = (TILE * WONDER_OVER) / w[2]
+  clipPart(w[0], TILE / 2 / sx, TILE / 2 / sz) // 타일 경계에서 반듯하게 자른다
+  const o = at(part(w[0], TILE), 0, BASE_H - 0.035, 0)
+  o.scale.set(sx, TILE, sz)
+  o.name = 'wonder'
+  g.add(o)
+  if (card.wonder === 'old_faithful') geyser(g, GEYSER_AT.x, BASE_H + GEYSER_AT.y, GEYSER_AT.z)
+  if (card.wonder === 'great_barrier_reef') {
+    // 산호 아래 모래판은 다른 해안 타일과 같은 바닷물 밑에 잠긴다
+    const water = new THREE.Mesh(
+      new THREE.PlaneGeometry(TILE, TILE),
+      new THREE.MeshStandardMaterial({ map: texture('sea'), transparent: true, opacity: 0.82, roughness: 0.35, depthWrite: false }),
+    )
+    water.rotation.x = -Math.PI / 2
+    water.position.y = BASE_H + 0.035
+    water.receiveShadow = true
+    g.add(water)
+  }
+}
+
+/** 올드 페이스풀 모형에서 분출구 자리 (모형을 보고 맞춘다) */
+const GEYSER_AT = { x: 0, y: 0.12, z: 0 }
+
+/** 간헐천 물기둥: 분출구에서 곧게 솟는 흰 물줄기와 꼭대기에서 퍼지는 김 (WorldScene이 주기적으로 뿜게 움직인다) */
+function geyser(g: THREE.Group, x: number, y: number, z: number) {
+  const dense = mat('#ffffff', { rough: 0.3, opacity: 0.85, emissive: '#3a4650' })
+  const mist = mat('#f2f7fb', { rough: 0.3, opacity: 0.4, emissive: '#3a4650' })
+  const rr = rng(91)
+  const col = new THREE.Group()
+  col.name = 'geyser'
+  col.position.set(x, y, z)
+  const H = 0.62
+  for (let i = 0; i < 90; i++) {
+    const t = Math.pow(rr(), 0.8)
+    const spread = 0.008 + t * t * t * 0.11
+    const a = rr() * Math.PI * 2
+    const d = spread * (0.4 + rr() * 0.6)
+    const r = 0.012 + t * 0.03 * (0.6 + rr() * 0.6)
+    const o = mesh(new THREE.SphereGeometry(r, 8, 6), t > 0.7 ? mist : dense, Math.cos(a) * d, t * H, Math.sin(a) * d)
+    o.castShadow = false
+    col.add(o)
+  }
+  g.add(col)
 }
 
 /** 성 모형(VARCO)에서 가장 높은 탑 꼭대기의 높이 (모형 크기 1 기준) */
