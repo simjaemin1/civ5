@@ -3,7 +3,6 @@ import { WONDERS, civById, ctxOf, tileYield } from '../../engine'
 import { RESOURCE_ICON, RESOURCE_IMG, fillResourceTip } from '../resourceIcons'
 import type { GameState, Player } from '../../engine'
 import { usePrefs } from '../prefsStore'
-import { CityTag } from '../icons'
 import type { BoardStore } from './boardStore'
 import { describeSpot } from './describe'
 import type { TileSpot } from './layout'
@@ -12,6 +11,7 @@ import type { Territory, TileMark } from './WorldScene'
 import { WorldScene } from './WorldScene'
 import { addTileFinder, setWorkerAnchor } from '../workerDrag'
 import { generalTokenImage } from './workerToken'
+import { civEmblem } from '../civEmblems'
 import { Icon, Res } from '../icons'
 
 /** 이미 화면에 그린 적 있는 타일 (게임·문명별): 처음 보는 타일만 떨어뜨린다 */
@@ -120,18 +120,6 @@ export function WorldView({ game, focusId, store }: { game: GameState; focusId: 
       ))}
       {active && <TileYields p={active.player} placed={active.placed} />}
       {viewing !== null && <MyGenerals me={active?.player ?? game.players[focusId]} other={game.players[viewing]} />}
-      {/* 오른쪽 현황판 대신: 왼쪽 아래·오른쪽 아래의 이전·다음 버튼으로 다른 문명 영토를 차례로 본다 (사용자 요청) */}
-      {players.length > 1 &&
-        ([-1, 1] as const).map((d) => {
-          const cur = Math.max(0, players.findIndex((p) => p.id === (viewing ?? focus)))
-          const to = players[(cur + d + players.length) % players.length]
-          return (
-            <button key={d} className={`world-step ${d < 0 ? 'prev' : 'next'}`} onClick={() => sceneRef.current?.focus(to.id)} title={`${d < 0 ? '이전' : '다음'} 문명: ${civById(to.civId).name}`} aria-label={`${d < 0 ? '이전' : '다음'} 문명 보기`}>
-              {d < 0 ? '‹' : '›'}
-              <small>{civById(to.civId).name}</small>
-            </button>
-          )
-        })}
       <div className="world-civs">
         {players.map((p) => (
           <button key={p.id} className={p.id === focus ? 'primary' : ''} onClick={() => sceneRef.current?.focus(p.id)} title={`${civById(p.civId).name} 영토로 카메라 옮기기`}>
@@ -181,7 +169,8 @@ function CityLabels({ p, isActive, store, overCity, setOverCity }: { p: Player; 
             }
           >
             {/* 다른 나라의 일꾼·장군 수는 지도에 띄우지 않는다 (그 나라 정보창에서 본다) */}
-            <b>{civById(p.civId).name}</b> <CityTag id={city.id} />
+            {/* 나라 이름·도시 기호 대신 나라 기호 (사용자 요청) */}
+            {civEmblem(p.civId) ? <img className="city3d-emblem" src={civEmblem(p.civId)} alt={civById(p.civId).name} title={civById(p.civId).name} draggable={false} /> : <b>{civById(p.civId).name}</b>}
             {isActive && (
               <>
                 {' '}일꾼 {city.workers}

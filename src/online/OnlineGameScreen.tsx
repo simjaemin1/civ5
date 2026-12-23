@@ -18,6 +18,7 @@ import { BoardStore, WorldBoardCtx } from '../ui/world3d/boardStore'
 import { WorldBackdrop } from '../ui/world3d/WorldBackdrop'
 import { useGameSounds } from '../ui/sounds'
 import { KeyTechNotice } from '../ui/KeyTechNotice'
+import { TurnArrows } from '../ui/TurnArrows'
 import { BattlePanel } from '../ui/panels/BattlePanel'
 import { ChoicesPanel } from '../ui/panels/ChoicesPanel'
 import { DeclarePanel } from '../ui/panels/DeclarePanel'
@@ -272,7 +273,8 @@ export function OnlineGameScreen({ online, onExit }: Props) {
       {me.turn?.skipFoodSettle && mine && <div className="notice">📜 이번 차례는 식량 정산을 하지 않습니다 (전통/체제). 일꾼 수는 그대로입니다.</div>}
       <div className="game-body">
         <div className="main">
-          {inTurn ? (
+          {/* 3D 화면에서는 단계 막대를 두지 않는다 (사용자 요청). 되돌리기는 위 막대의 ↶ 버튼 */}
+          {world ? null : inTurn ? (
             <TurnSteps game={game} phases={undo.phases} locked={undo.locked} onUndo={() => undoTurn(1)} onJump={(i) => undoTurn(undo.phases.length - i)} />
           ) : (
             !over && TURN_PHASES.includes(game.phase) && <TurnSteps game={game} phases={[]} who={actorName} />
@@ -295,9 +297,9 @@ export function OnlineGameScreen({ online, onExit }: Props) {
             </>
           )}
         </div>
-        {/* 3D 화면에서는 오른쪽 현황판을 닫는다 (사용자 요청: 지도 아래 이전·다음 버튼으로 문명을 넘겨 봄) */}
-        {!world && <SidePanel game={game} seats={seats} actor={actor} viewer={me.id} onView={(id) => (id === actor && id === me.id && TURN_PHASES.includes(game.phase) ? setPeek(null) : setPeek({ id, self: me.id }))} viewing={peekId} onShowBattle={setReplaySeq} />}
+        <SidePanel game={game} seats={seats} actor={actor} viewer={me.id} onView={(id) => (id === actor && id === me.id && TURN_PHASES.includes(game.phase) ? setPeek(null) : setPeek({ id, self: me.id }))} viewing={peekId} onShowBattle={setReplaySeq} />
         <KeyTechNotice game={game} viewer={me.id} />
+        {world && inTurn && <TurnArrows onBack={() => undoTurn(1)} backCount={undo.phases.length} />}
       </div>
       {picked !== null && <HomeButton onHome={() => setPeek(null)} myTurn={mine && !over} />}
       {!world && <LogPanel game={game} />}

@@ -28,6 +28,7 @@ import { PlacePanel } from './panels/PlacePanel'
 import { ProducePanel } from './panels/ProducePanel'
 import { ResearchPanel } from './panels/ResearchPanel'
 import { KeyTechNotice } from './KeyTechNotice'
+import { TurnArrows } from './TurnArrows'
 import { SetupPanel } from './panels/SetupPanel'
 import { ScoutBox } from './panels/ScoutBox'
 import { TilePlacer } from './panels/TilePlacer'
@@ -355,7 +356,8 @@ export function GameScreen({ initial, seats, onExit }: Props) {
       {skipsFood && !actorSeat.ai && <div className="notice">📜 이번 차례는 식량 정산을 하지 않습니다 (전통/체제). 일꾼 수는 그대로입니다.</div>}
       <div className="game-body">
         <div className="main">
-          {key && !over ? (
+          {/* 3D 화면에서는 단계 막대를 두지 않는다 (사용자 요청: 명령 블록 없애기). 되돌리기는 위 막대의 ↶ 버튼·우클릭 */}
+          {world ? null : key && !over ? (
             <TurnSteps game={game} phases={turnHistory.map((h) => h.phase)} locked={lockedInTurn} onJump={jumpInTurn} onUndo={undoInTurn} />
           ) : (
             !over && !curtain && TURN_PHASES.includes(game.phase) && <TurnSteps game={game} phases={[]} who={civById(player.civId).name} />
@@ -389,9 +391,9 @@ export function GameScreen({ initial, seats, onExit }: Props) {
             </>
           )}
         </div>
-        {/* 3D 화면에서는 오른쪽 현황판을 닫는다 (사용자 요청: 지도 아래 이전·다음 버튼으로 문명을 넘겨 봄) */}
-        {!world && <SidePanel game={game} seats={seats} actor={actor} viewer={viewer} onView={(id) => (id === actor && !actorSeat.ai && TURN_PHASES.includes(game.phase) ? setPeek(null) : setPeek({ id, self: player.id }))} viewing={peekId} onShowBattle={setReplaySeq} />}
+        <SidePanel game={game} seats={seats} actor={actor} viewer={viewer} onView={(id) => (id === actor && !actorSeat.ai && TURN_PHASES.includes(game.phase) ? setPeek(null) : setPeek({ id, self: player.id }))} viewing={peekId} onShowBattle={setReplaySeq} />
         <KeyTechNotice game={game} viewer={seats[viewer]?.ai ? -1 : viewer} />
+        {world && key && !over && !curtain && <TurnArrows onBack={undoInTurn} backCount={turnHistory.length} />}
       </div>
       {picked !== null && <HomeButton onHome={() => setPeek(null)} myTurn={!actorSeat.ai && !over} />}
       {!world && <LogPanel game={game} />}

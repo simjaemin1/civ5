@@ -52,7 +52,6 @@ export const WorldBoardCtx = createContext<BoardStore | null>(null)
 /** 지도에서 할 일을 패널 자리에 짧게 알려 준다 */
 export function boardHint(p: BoardProps): string | null {
   if (p.onCityDrop) return '🗺 지도의 도시 이름표에서 "여기에 붙이기"를 누르세요'
-  if (p.onTileClick && p.selectable) return '🗺 지도에서 금색 테두리 타일을 눌러 고르세요'
-  if (p.onTileClick) return '✋ 지도 구석의 일꾼 모형을 타일로 끌어 올리세요 (타일을 눌러도 올리고 내립니다)'
+  // 그 밖의 안내(금색 테두리 고르기·일꾼 끌어 올리기)는 명령 블록을 줄이려고 뺐다 (사용자 요청)
   return null
 }
