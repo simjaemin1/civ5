@@ -58,3 +58,42 @@ describe('3D 전체 화면', () => {
     expect(store.active()).toBeNull()
   })
 })
+
+describe('3D 원형 배치 (컴퓨터)', () => {
+  it('첫 5타일은 십자 그대로, 추가 타일은 겹치지 않고 사방으로 고르게 퍼지며 앞의 자리는 움직이지 않는다', async () => {
+    const { ringCells } = await import('../world3d/layout')
+    const s = structuredClone(withCities())
+    const p = s.players[0]
+    gainCulture(s, p, 6)
+    flushPendingTiles(s, p)
+    const city = p.cities[0]
+    const before = ringCells(city)
+    gainCulture(s, p, 12)
+    flushPendingTiles(s, p)
+    const after = ringCells(city)
+    expect(after.size).toBe(city.tiles.length)
+    for (const [id, c] of before) expect(after.get(id)).toEqual(c) // 새 타일이 와도 그대로
+    const dir = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] } as const
+    for (const t of city.tiles) {
+      const c = after.get(t.card.id)!
+      if (t.role === 'city') expect([c.x, c.y]).toEqual([0, 0])
+      if (t.role === 'side') expect([c.x, c.y]).toEqual(dir[t.side!])
+    }
+    const cells = [...after.values()]
+    expect(new Set(cells.map((c) => `${c.x},${c.y}`)).size).toBe(cells.length)
+    // 아래로만 길어지지 않고 위·아래·왼쪽·오른쪽으로 고르게 (원형)
+    const n = city.tiles.length
+    const r = Math.sqrt(n / Math.PI) + 1.5
+    for (const c of cells) expect(Math.hypot(c.x, c.y)).toBeLessThanOrEqual(r)
+    expect(Math.min(...cells.map((c) => c.y))).toBeLessThan(-1)
+    expect(Math.max(...cells.map((c) => c.y))).toBeGreaterThan(1)
+  })
+
+  it('도시가 여럿이어도 영토가 겹치지 않는다', async () => {
+    const { worldSpots } = await import('../world3d/layout')
+    const s = withCities()
+    const w = worldSpots(s.players, 'ring')
+    const cells = w.spots.map((x) => `${Math.round(x.x / CELL)},${Math.round(x.z / CELL)}`)
+    expect(new Set(cells).size).toBe(cells.length)
+  })
+})

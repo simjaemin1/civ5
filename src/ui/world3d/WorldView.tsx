@@ -96,9 +96,10 @@ export function WorldView({ game, focusId, store }: { game: GameState; focusId: 
     })
     const known = (pid: number) => seenTiles.get(`${gameKey}:${pid}`)
     w.sync(territories, { focusId: focus, isNew: (pid, id) => !!known(pid) && !known(pid)!.has(id) })
-    for (const p of players) {
-      const k = `${gameKey}:${p.id}`
-      seenTiles.set(k, new Set([...(seenTiles.get(k) ?? []), ...p.cities.flatMap((c) => c.tiles.map((t) => t.card.id))]))
+    // 실제로 장면에 그린 타일만 본 것으로 적는다 (패널의 판이 아직 옛 상태를 넘겨주는 사이에 새 타일을 먼저 적어 버리면 떨어지는 효과가 빠진다)
+    for (const t of territories) {
+      const k = `${gameKey}:${t.player.id}`
+      seenTiles.set(k, new Set([...(seenTiles.get(k) ?? []), ...t.player.cities.flatMap((c) => c.tiles.map((x) => x.card.id))]))
     }
     w.cityLabels.clear()
     for (const el of host.current!.querySelectorAll<HTMLElement>('.city3d-label')) w.cityLabels.set(el.dataset.city!, el)

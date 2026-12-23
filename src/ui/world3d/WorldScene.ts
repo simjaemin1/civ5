@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { Declaration, Player } from '../../engine'
 import { CELL, playerSpots, spotsCenter, worldSpots } from './layout'
+import type { LayoutMode } from './layout'
 import { workerAnchors } from '../workerDrag'
 import type { TileSpot } from './layout'
 import { PLAYER_COLORS, cityModel, developTech, developedModel, dimModel, frameModel, showDeveloped, terrainModel, unitsModel, WORKER_COLOR } from './models'
@@ -10,6 +11,8 @@ import { thud } from './thud'
 /** 도시 타일 옆 빈 칸 후보 (앞쪽 대각선부터) */
 const BESIDE: [number, number][] = [[1, 1], [-1, 1], [1, -1], [-1, -1], [2, 0], [-2, 0], [0, 2], [0, -2], [2, 1], [-2, 1], [2, -1], [-2, -1], [1, 2], [-1, 2], [1, -2], [-1, -2]]
 
+/** 휴대폰(좁은 화면)은 추가 타일을 아래로 이어 붙이고, 컴퓨터는 원형으로 사방에 고르게 붙인다 (사용자 요청) */
+const layoutMode = (): LayoutMode => (typeof window !== 'undefined' && window.matchMedia?.('(max-width: 760px)').matches ? 'rows' : 'ring')
 const DROP_FROM = 7
 const GRAVITY = 32
 /** 새 타일 여러 장이 한꺼번에 생기면 이 간격으로 차례차례 떨어진다 (초) */
@@ -267,11 +270,11 @@ export class WorldScene {
     }
     this.inputs = new Map(list.map((t) => [t.player.id, t]))
     if (list.length === 1) {
-      this.spots = playerSpots(list[0].player)
+      this.spots = playerSpots(list[0].player, undefined, layoutMode())
       const c = spotsCenter(this.spots)
       this.centers = new Map([[list[0].player.id, { ...c, span: this.spanOf(this.spots) }]])
     } else {
-      const w = worldSpots(list.map((t) => t.player))
+      const w = worldSpots(list.map((t) => t.player), layoutMode())
       this.spots = w.spots
       this.centers = w.centers
     }
@@ -588,7 +591,8 @@ export class WorldScene {
     const cam = this.camera.position
     for (const [key, el] of this.tileLabels) {
       const s = this.spots.find((x) => `${x.playerId}:${x.tile.card.id}` === key)
-      if (!s) {
+      // 아직 떨어지는 중인 타일은 배지도 내려앉은 뒤에 보인다
+      if (!s || this.tiles.get(s.tile.card.id)?.drop) {
         el.style.display = 'none'
         continue
       }
