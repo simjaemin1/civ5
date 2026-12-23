@@ -11,6 +11,8 @@ import { useTurnNext } from '../turnNav'
 import { ConfirmButton } from '../ConfirmButton'
 import { Help } from '../prefs'
 import { maxSciencePool } from '../autoSkip'
+import { Forecast } from '../Forecast'
+import { convertFood, getPlan, planKey } from '../planStore'
 
 export function ResearchPanel({ game, player, dispatch }: PanelProps) {
   const turn = player.turn!
@@ -20,7 +22,13 @@ export function ResearchPanel({ game, player, dispatch }: PanelProps) {
   const canHammer = canHammerScience(player)
   const cities = turn.yields.cities
   // 도시별로 과학에 쓸 식량·망치 (도시 id → 개수)
-  const [foodBy, setFoodBy] = useState<Record<number, number>>({})
+  // 남의 차례에 미리 정해 둔 식량→과학이 있으면 그대로 이어 간다 (여기서 다시 바꿀 수 있음)
+  const pkey = planKey(game, player.id)
+  const [foodBy, setFoodBy] = useState<Record<number, number>>(() => {
+    const plan = getPlan(pkey, game.round)
+    if (!plan || plan.usedRound !== game.round || !canFood) return {}
+    return Object.fromEntries(cities.map((c) => [c.cityId, Math.max(0, Math.min(c.food, plan.foodBy[c.cityId] ?? 0))]))
+  })
   const [hammerBy, setHammerBy] = useState<Record<number, number>>({})
   const foodConv = cities.reduce((n, c) => n + (foodBy[c.cityId] ?? 0), 0)
   const hammerConv = cities.reduce((n, c) => n + (hammerBy[c.cityId] ?? 0), 0)
@@ -77,6 +85,11 @@ export function ResearchPanel({ game, player, dispatch }: PanelProps) {
 
   // 3D 화면 오른쪽 아래 "다음" 화살표: 이번 차례는 연구하지 않고 넘기기
   useTurnNext({ label: '연구 안 하고 넘기기', warn: skipWarn, run: () => dispatch({ type: 'skipResearch' }) })
+  // "예상" 창: 식량·망치를 과학으로 바꾸면 그만큼 바로 바뀐다 (늘 지금 정한 대로)
+  const fy = convertFood(turn.yields, canFood ? foodBy : {})
+  const shown = canHammer && hammerConv
+    ? { ...fy, science: fy.science + hammerConv, cities: fy.cities.map((c) => ({ ...c, hammer: c.hammer - (hammerBy[c.cityId] ?? 0) })) }
+    : fy
   const ui = (
     <div className={`panel${floating ? ' research-float' : ''}`}>
       <h3>기술 연구 (한 차례에 1개)</h3>
@@ -167,5 +180,10 @@ export function ResearchPanel({ game, player, dispatch }: PanelProps) {
       </ConfirmButton>
     </div>
   )
-  return floating ? createPortal(ui, document.body) : ui
+  return (
+    <>
+      {floating ? createPortal(ui, document.body) : ui}
+      <Forecast y={shown} player={player} skip={!!turn.skipFoodSettle} />
+    </>
+  )
 }
