@@ -54,12 +54,12 @@ function mesh(geo: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0)
 
 
 /** 지형별 바닥 그림 (VARCO로 그린 이어 붙는 텍스처) */
-type Ground = 'plains' | 'forest' | 'jungle' | 'desert' | 'tundra' | 'snow' | 'marsh' | 'sea' | 'mountain' | 'hill' | 'dirt'
+type Ground = 'plains' | 'forest' | 'jungle' | 'desert' | 'tundra' | 'snow' | 'marsh' | 'sea' | 'mountain' | 'hill' | 'dirt' | 'lake' | 'oasis'
 const GROUND: Record<Terrain, Ground> = {
   평지: 'plains',
   정글: 'jungle',
-  호수: 'plains',
-  오아시스: 'desert',
+  호수: 'lake', // 풀 물가에 둘러싸인 호수 그림 한 장 (VARCO)
+  오아시스: 'oasis', // 모래 위 풀로 둘러싼 작은 샘 그림 (야자는 모형)
   숲: 'forest',
   언덕: 'hill',
   사막: 'desert',
@@ -130,10 +130,27 @@ function palm(g: THREE.Group, x: number, z: number, s: number) {
   g.add(t)
 }
 
-function pond(g: THREE.Group, r: number, x = 0, z = 0) {
-  const o = mesh(new THREE.CylinderGeometry(r, r, 0.02, 28), groundMat('sea'), x, BASE_H + 0.005, z)
-  o.castShadow = false
-  g.add(o)
+/** 갈대 덤불: 가늘고 긴 잎 여러 장이 비스듬히 뻗고, 몇 개는 끝에 갈색 이삭 */
+function reeds(g: THREE.Group, x: number, z: number, s: number, r: () => number) {
+  const leaf = mat('#8a9a3c', { rough: 0.8 })
+  const dry = mat('#b49a4a', { rough: 0.8 })
+  const head = mat('#6b4a2a', { rough: 0.9 })
+  for (let i = 0; i < 9; i++) {
+    const h = (0.07 + r() * 0.06) * s
+    const a = r() * Math.PI * 2
+    const tilt = 0.15 + r() * 0.35
+    const blade = mesh(new THREE.ConeGeometry(0.0045 * s, h, 3), i % 3 ? leaf : dry, 0, 0, 0)
+    const holder = new THREE.Group()
+    holder.position.set(x + Math.cos(a) * 0.012 * s, BASE_H, z + Math.sin(a) * 0.012 * s)
+    holder.rotation.set(Math.sin(a) * tilt, 0, -Math.cos(a) * tilt)
+    blade.position.y = h / 2
+    holder.add(blade)
+    if (i % 4 === 0) {
+      const cat = mesh(new THREE.CylinderGeometry(0.004 * s, 0.004 * s, 0.022 * s, 5), head, 0, h + 0.008 * s, 0)
+      holder.add(cat)
+    }
+    g.add(holder)
+  }
 }
 
 /** 지형 하나의 장식을 타일 위에 얹는다 (여러 지형이 적힌 카드는 장식을 섞는다) */
@@ -155,17 +172,23 @@ function decorate(g: THREE.Group, t: Terrain, r: () => number, share: number, fr
       }
       break
     case '호수':
-      pond(g, 0.34)
-      break
+      break // 바닥 그림(물가 풀 + 호수)으로 그린다
     case '오아시스':
-      pond(g, 0.18, 0.05, 0.05)
-      palm(g, -0.2, -0.15, 1)
-      palm(g, 0.25, -0.2, 0.8)
+      // 샘은 바닥 그림에 있다 (뒤쪽 오른편). 야자는 샘가에
+      palm(g, -0.08, -0.3, 1)
+      palm(g, 0.36, -0.04, 0.85)
+      palm(g, 0.3, -0.38, 0.75)
+      break
+    case '습지':
+      // 바닥 그림(풀 덤불 사이 물웅덩이) 위에 갈대 덤불 몇 개를 세워 평지와 확실히 다르게
+      for (let i = 0; i < n(5); i++) {
+        const p = spot(r, 0.1)
+        reeds(g, p.x, p.z, 1.5 + r() * 0.6, r)
+      }
       break
     case '평지':
     case '사막':
     case '툰드라':
-    case '습지':
     case '해안':
       break // 바닥 그림으로 충분하다 (해안은 바닥판 전체가 바다, 해안선 없이)
   }
@@ -193,6 +216,7 @@ function tree(g: THREE.Group, r: () => number, kinds: PartName[], tint: string |
   const t = part(kinds[Math.floor(r() * kinds.length)], s, tint)
   t.position.set(x, BASE_H, z)
   t.rotation.y = r() * Math.PI * 2
+  t.userData.size = s
   g.add(t)
 }
 
@@ -363,6 +387,35 @@ function blocks(g: THREE.Group, y: number, color: string) {
   rockMound(g, y - 0.04, color === '#f3f1ec' ? '#dcd8cf' : '#8c8a84', 0.7)
 }
 
+/** 고래 숨구멍 물줄기: 수면의 어두운 등 그림자와 물결 고리, 그 위로 솟아 퍼지는 흰 물보라 */
+function whaleSpout(g: THREE.Group, y: number) {
+  const water = y + 0.02
+  const back = mesh(new THREE.SphereGeometry(0.1, 16, 8), mat('#1d2a33', { rough: 0.4, opacity: 0.55 }), 0, water - 0.012, 0.04)
+  back.scale.set(1.6, 0.12, 0.7)
+  back.castShadow = false
+  g.add(back)
+  for (const [r, o] of [[0.07, 0.55], [0.12, 0.35], [0.17, 0.2]] as const) {
+    const ring = mesh(new THREE.TorusGeometry(r, 0.006, 6, 32), mat('#e8f4fa', { rough: 0.3, opacity: o }), 0, water + 0.004, 0)
+    ring.rotation.x = Math.PI / 2
+    ring.castShadow = false
+    g.add(ring)
+  }
+  // 물보라: 아래는 가는 물줄기, 위로 갈수록 V자로 벌어지며 안개처럼 흩어진다 (작고 반투명한 물방울 여럿)
+  const dense = mat('#f4fbff', { rough: 0.2, opacity: 0.7, emissive: '#2a3640' })
+  const mist = mat('#f4fbff', { rough: 0.2, opacity: 0.38, emissive: '#2a3640' })
+  const rr = rng(77)
+  for (let i = 0; i < 46; i++) {
+    const t = Math.sqrt(rr())
+    const side = rr() < 0.5 ? -1 : 1 // V자 두 갈래
+    const spread = t * t * 0.09
+    const x = side * spread + (rr() - 0.5) * t * 0.04
+    const z = (rr() - 0.5) * t * 0.05
+    const o = mesh(new THREE.SphereGeometry(0.006 + t * 0.016 * (0.6 + rr() * 0.6), 8, 6), t > 0.7 ? mist : dense, x, water + 0.015 + t * 0.3, z)
+    o.castShadow = false
+    g.add(o)
+  }
+}
+
 /** 자원 하나를 가운데(언덕이면 꼭대기)에 크게 놓는다 */
 function resourceModel(g: THREE.Group, res: string, y: number, sea: boolean, small: boolean, onHill: boolean) {
   if (onHill && hillOre(g, res)) return
@@ -370,6 +423,11 @@ function resourceModel(g: THREE.Group, res: string, y: number, sea: boolean, sma
   if (!sea && y === BASE_H && hillOre(g, res, true)) return
   const k = small ? 0.82 : 1
   const p = RESOURCE_PART[res]
+  if (res === 'whale') {
+    // 고래: 개발 전엔 몸은 물속에 숨고 숨구멍 물줄기만 솟는다. 항해술을 연구하면 grownModel()이 몸을 드러낸다
+    whaleSpout(g, y)
+    return
+  }
   if (p) {
     // 작물은 관련 기술을 연구하기 전엔 덜 익은 모습 (연한 풀빛, 조금 작게). 연구하면 grownModel()이 익은 모습으로 바꾼다
     const young = UNRIPE[res]
@@ -472,13 +530,85 @@ export function developTech(res: string | undefined): string | undefined {
 /** 덜 익은 작물 (개발 전): 색을 곱하는 빛깔과 크기 */
 const UNRIPE: Record<string, { tint: string; scale: number }> = {
   wheat: { tint: '#9ccf5a', scale: 0.9 }, // 푸른 밀 → 연구하면 누렇게 익는다
-  sugar: { tint: '#d6f0a8', scale: 0.8 }, // 어린 사탕수수
   incense: { tint: '#cfe8a8', scale: 0.82 }, // 어린 유향 덤불
 }
 /** 개발하면 한 마리에서 두 마리가 되는 생물 */
-const CREATURES = ['cattle', 'sheep', 'deer', 'ivory', 'furs', 'whale', 'fish', 'crab', 'pearls']
+const CREATURES = ['cattle', 'sheep', 'deer', 'ivory', 'furs', 'fish']
+/** 개발하면 가운데 어선 한 척이 떠서 잡힌 것을 갑판에 싣는 바다 자원 (사용자 요청) */
+const CATCHES = ['crab', 'pearls']
 /** 개발하면 나무마다 열매가 주렁주렁 달리는 과수 (나무 여러 그루) */
 const ORCHARDS = ['banana', 'cocoa']
+
+/** 열매 한 송이: 바나나는 노란 바나나 다발, 코코아는 주황·빨강 꼬투리 */
+function fruitBunch(res: string, s: number): THREE.Group {
+  const b = new THREE.Group()
+  if (res === 'banana') {
+    const m = mat('#e8cf3a', { rough: 0.6 })
+    b.add(mesh(new THREE.CylinderGeometry(0.003 * s, 0.003 * s, 0.05 * s, 5), mat('#5d6b2a'), 0, 0.01 * s, 0))
+    for (let i = 0; i < 8; i++) {
+      const a = i * 2.4
+      const h = (i % 4) * 0.009 * s
+      const f = mesh(new THREE.CapsuleGeometry(0.0055 * s, 0.02 * s, 3, 6), m, Math.cos(a) * 0.009 * s, -h, Math.sin(a) * 0.009 * s)
+      f.rotation.set(Math.sin(a) * 0.7, 0, -Math.cos(a) * 0.7) // 다발 바깥으로 비스듬히
+      b.add(f)
+    }
+  } else {
+    const cols = ['#d8642a', '#e0a030', '#b8401f']
+    for (let i = 0; i < 4; i++) {
+      const a = i * 1.6
+      const f = mesh(new THREE.SphereGeometry(0.009 * s, 8, 6), mat(cols[i % 3], { rough: 0.5 }), Math.cos(a) * 0.012 * s, -(i % 2) * 0.016 * s, Math.sin(a) * 0.012 * s)
+      f.scale.y = 1.7
+      b.add(f)
+    }
+  }
+  return b
+}
+
+/** 테두리 나무마다 열매를 단다 (줄기 가운데 높이, 타일 안쪽을 보게). 개발 전엔 감춘다: 'fruit' 묶음 */
+function fruitOnTrees(trees: THREE.Object3D[], res: string): THREE.Group {
+  const g = new THREE.Group()
+  g.name = 'fruit'
+  g.visible = false
+  for (const t of trees) {
+    const size = (t.userData.size as number | undefined) ?? 0.3
+    const { x, y, z } = t.position
+    const d = Math.hypot(x, z) || 1
+    const k = size / 0.3
+    for (const [h, side] of [[0.48, 0.6], [0.4, -0.7]] as const) {
+      const a = Math.atan2(-z, -x) + side // 타일 안쪽 방향에서 조금씩 옆으로
+      const bunch = fruitBunch(res, 1.6 * k)
+      bunch.position.set(x + Math.cos(a) * 0.035 * k - (x / d) * 0.005, y + size * h, z + Math.sin(a) * 0.035 * k)
+      g.add(bunch)
+    }
+  }
+  return g
+}
+
+/** 개발한 모형을 타일에 올릴 때: 원래 자원 묶음은 감추고, 테두리 나무 열매는 보인다 */
+export function showDeveloped(tile: THREE.Object3D, developed: boolean) {
+  const ore = tile.getObjectByName('ore')
+  if (ore) ore.visible = !developed
+  const fruit = tile.getObjectByName('fruit')
+  if (fruit) fruit.visible = developed
+}
+
+/** 하얀 설탕을 수북이 담은 나무 양동이 (테 두 줄) */
+function sugarBucket(x: number, y: number, z: number, k: number): THREE.Group {
+  const b = new THREE.Group()
+  b.position.set(x, y, z)
+  b.scale.setScalar(k)
+  const h = 0.085
+  b.add(mesh(new THREE.CylinderGeometry(0.06, 0.05, h, 16), mat('#8a5a32', { rough: 0.85 }), 0, h / 2, 0))
+  for (const t of [0.2, 0.78]) {
+    const band = mesh(new THREE.TorusGeometry(0.05 + t * 0.01, 0.005, 6, 20), mat('#4a4a4a', { rough: 0.5, metal: 0.6 }), 0, h * t, 0)
+    band.rotation.x = Math.PI / 2
+    b.add(band)
+  }
+  const top = mesh(new THREE.SphereGeometry(0.058, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat('#fbfbf7', { rough: 0.7, emissive: '#2a2a28' }), 0, h - 0.004, 0)
+  top.scale.y = 0.55
+  b.add(top)
+  return b
+}
 
 /** 관련 기술을 연구해 보너스를 받는 생물·작물의 개발 뒤 모습. 자원 자리(가운데)만 대신한다 */
 function grownModel(card: TileCard): THREE.Group | null {
@@ -491,7 +621,26 @@ function grownModel(card: TileCard): THREE.Group | null {
   const y = centerY(card)
   const k = y > BASE_H ? 0.82 : 1
   const wooded = card.terrains.includes('숲') || card.terrains.includes('정글')
-  if (CREATURES.includes(res)) {
+  if (res === 'whale') {
+    // 고래: 숨어 있던 몸을 수면 위로 드러낸다
+    const o = at(part(p[0], p[1] * k), 0, y - 0.04, 0)
+    o.rotation.y = 0.9
+    g.add(o)
+  } else if (CATCHES.includes(res)) {
+    // 게·진주: 가운데 어선 한 척, 잡힌 게·진주 3~4개를 갑판에
+    const boat = at(part('boat', 0.6), 0, y - 0.01, 0)
+    boat.rotation.y = 0.5
+    g.add(boat)
+    const deck = new THREE.Group()
+    deck.position.set(0, y + 0.06, 0)
+    deck.rotation.y = 0.5
+    for (const [x, z, r] of [[-0.06, 0, 0.4], [0.0, 0.03, -0.8], [0.06, -0.01, 1.9], [0.02, -0.04, 2.6]] as const) {
+      const o = at(part(p[0], p[1] * 0.22), x, 0, z)
+      o.rotation.y = r
+      deck.add(o)
+    }
+    g.add(deck)
+  } else if (CREATURES.includes(res)) {
     // 두 마리: 조금 작게, 나란히 엇갈려
     const yy = sea && (res === 'whale' || res === 'fish') ? y - 0.04 : y
     for (const [x, z, r] of [[-0.11, 0.05, 0.5], [0.12, -0.06, -0.6]] as const) {
@@ -501,15 +650,18 @@ function grownModel(card: TileCard): THREE.Group | null {
     }
   } else if (ORCHARDS.includes(res)) {
     // 열매가 달린 나무를 여러 그루 (나무마다 주렁주렁)
-    const spots: [number, number][] = wooded ? [[-0.1, -0.08], [0.11, -0.06], [0, 0.11]] : [[-0.14, -0.1], [0.14, -0.1], [-0.12, 0.13], [0.13, 0.12]]
+    // 나무 크기는 개발 전 한 그루와 같다 (키우지 않는다, 사용자 요청). 그루 수만 늘린다
+    const spots: [number, number][] = wooded ? [[-0.1, -0.08], [0.11, -0.06], [0, 0.12]] : [[-0.14, -0.1], [0.14, -0.1], [-0.12, 0.13], [0.13, 0.12]]
     spots.forEach(([x, z], i) => {
-      const o = at(part(p[0], p[1] * k * (wooded ? 0.72 : 0.78)), x, y, z)
+      const o = at(part(p[0], p[1] * k), x, y, z)
       o.rotation.y = i * 1.9
       g.add(o)
     })
   } else {
     // 작물: 익은 모습 (본래 빛깔과 크기)
     g.add(at(part(p[0], p[1] * k), 0, y, 0))
+    // 설탕: 사탕수수 옆에 하얀 설탕을 담은 나무 양동이 (사용자 요청)
+    if (res === 'sugar') g.add(sugarBucket(0.2, y, 0.17, k))
   }
   return g
 }
@@ -651,6 +803,8 @@ export function terrainModel(card: TileCard): THREE.Group {
     treeRing(g, r, kinds, tint)
     if (!centerUsed) treeFill(g, r, kinds, tint)
     if (hill) for (const t of g.children.slice(before)) t.position.y = BASE_H + hillH(t.position.x, t.position.z) - 0.01
+    // 바나나·코코아: 개발하면 테두리 나무마다 열매가 달린다 (개발 전엔 감춰 둔다)
+    if (card.resource && ORCHARDS.includes(card.resource)) g.add(fruitOnTrees(g.children.slice(before), card.resource))
   }
   const topY = centerY(card)
   if (has('산')) {
@@ -710,6 +864,9 @@ export const PLAYER_COLORS = ['#d23b3b', '#2f6fd6', '#e0a526', '#2fa05a', '#8b4f
  * 일꾼과 장군은 한 타일에 함께 못 오르지만 몽골은 예외라, 둘 다 있으면 깃발이 일꾼 무리를 에워싼다.
  * 바다 타일의 일꾼은 배를 타고 나간다.
  */
+/** 일꾼 발밑 원판 색: 땅 일꾼이든 바다 배 일꾼이든 모두 같은 녹색 (사용자 요청. 누구 땅인지는 섬과 깃발로 안다) */
+export const WORKER_COLOR = '#43a047'
+
 export function unitsModel(card: TileCard, workerColor?: string, flagColor?: string): THREE.Group {
   const g = new THREE.Group()
   g.name = 'units'
