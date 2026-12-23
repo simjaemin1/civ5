@@ -31,7 +31,7 @@ function items(): Item[] {
     { card: card(n + 8, ['해안'], 'oil'), label: '바다 석유 + 생물학 연구 뒤 = 해상 플랫폼', rig: true },
     { card: card(n + 9, ['평지'], 'gold'), label: '황금 + 광업 연구 뒤 = 광산', mine: true },
     { card: card(n + 10, ['언덕'], 'copper'), label: '언덕 구리 + 청동기술 연구 뒤 = 광산', mine: true },
-    { card: card(n + 11, ['툰드라'], 'uranium'), label: '우라늄 + 원자론 연구 뒤 = 광산', mine: true },
+    { card: card(n + 11, ['평지'], 'uranium'), label: '우라늄 + 원자론 연구 뒤 = 방사능 드럼통', mine: true },
     { card: card(n, ['평지'], 'horse'), label: '일꾼 무리 (평지)', worker: PLAYER_COLORS[0] },
     { card: card(n + 1, ['숲']), label: '일꾼 무리 (숲)', worker: PLAYER_COLORS[1] },
     { card: card(n + 2, ['해안'], 'fish'), label: '일꾼 = 배 (바다)', worker: PLAYER_COLORS[2] },
