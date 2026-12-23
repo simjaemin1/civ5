@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { Declaration, Player } from '../../engine'
 import { playerSpots, spotsCenter, worldSpots } from './layout'
 import type { TileSpot } from './layout'
-import { PLAYER_COLORS, cityModel, dimModel, frameModel, generalModel, occupyFlag, terrainModel, workerModel } from './models'
+import { PLAYER_COLORS, cityModel, dimModel, frameModel, terrainModel, unitsModel } from './models'
 import { thud } from './thud'
 
 const DROP_FROM = 7
@@ -265,12 +265,9 @@ export class WorldScene {
     const occupied = s.tile.occupiedBy !== undefined && s.tile.occupiedBy !== t.player.id
     const worker = t.placed ? t.placed.has(id) : !occupied && !!city?.placed.includes(id)
     const general = t.generalPlaced ? t.generalPlaced.has(id) : !!city?.generalPlaced?.includes(id)
-    if (worker) o.extras.push(workerModel(color))
-    if (general) o.extras.push(generalModel(color))
-    if (occupied) {
-      const occ = t.players[s.tile.occupiedBy!]
-      o.extras.push(occupyFlag(PLAYER_COLORS[(occ?.id ?? 0) % PLAYER_COLORS.length]))
-    }
+    // 장군은 깃발로 그린다: 상대가 점령한 타일이면 그 문명 색 깃발, 내 장군이면 내 색 깃발
+    const flag = occupied ? PLAYER_COLORS[(t.players[s.tile.occupiedBy!]?.id ?? 0) % PLAYER_COLORS.length] : general ? color : undefined
+    if (worker || flag) o.extras.push(unitsModel(s.tile.card, worker ? color : undefined, flag))
     const mark = t.mark?.(s.cityId, id) ?? null
     const targeted = t.declarations?.some((d) => (d.kind === 'retake' ? d.attackerId : d.defenderId) === t.player.id && d.cityId === s.cityId && d.tileId === id)
     if (mark === 'selected') o.extras.push(frameModel('#3ddc6a', 0.07))
@@ -408,6 +405,10 @@ export class WorldScene {
         c.rotation.y = time * 1.5
         c.position.y = 0.7 + Math.sin(time * 2 + o.id) * 0.03
       } else if (c.name === 'flag') c.rotation.y = Math.sin(time * 3 + o.id) * 0.25
+      else if (c.name === 'units') {
+        const cloth = c.getObjectByName('cloth')
+        if (cloth) cloth.rotation.y = Math.sin(time * 3 + o.id) * 0.25
+      }
       else if (c.name === 'frame') {
         const m = (c.children[0] as THREE.Mesh | undefined)?.material as THREE.MeshBasicMaterial | undefined
         if (m) m.opacity = 0.65 + Math.sin(time * 4) * 0.3
@@ -482,7 +483,7 @@ export class WorldScene {
 /** 모형을 치울 때 GPU 자원을 돌려준다 (지형 재질은 나눠 쓰므로 두고, 테두리·어둡게 재질만 버린다) */
 function disposeObj(root: THREE.Object3D) {
   root.traverse((x) => {
-    if (!(x instanceof THREE.Mesh)) return
+    if (!(x instanceof THREE.Mesh) || x.userData.shared) return // 부품 모형의 도형은 여러 타일이 나눠 쓴다
     x.geometry.dispose()
     if (x.material instanceof THREE.MeshBasicMaterial) x.material.dispose()
   })

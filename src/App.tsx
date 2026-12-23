@@ -10,6 +10,7 @@ import { TileLab } from './ui/lab/TileLab'
 
 // 3D 화면은 three.js가 커서 필요할 때만 불러온다
 const WorldLab = lazy(() => import('./ui/world3d/WorldLab').then((m) => ({ default: m.WorldLab })))
+const TileGallery = lazy(() => import('./ui/world3d/TileGallery').then((m) => ({ default: m.TileGallery })))
 
 const SAVE_KEY = 'civ5-save-v1'
 
@@ -29,12 +30,12 @@ function loadSave(): { game: GameState; seats: Seat[] } | null {
 export default function App() {
   const [run, setRun] = useState<{ game: GameState; seats: Seat[]; id: number } | null>(null)
   const [online, setOnline] = useState<string | null>(() => new URLSearchParams(location.search).get('room'))
-  // ?lab = 모의 전투 랩, ?lab=tile = 타일 뽑기 랩, ?lab=world = 3D 지형 시연
-  const [lab, setLab] = useState<'battle' | 'tile' | 'world' | null>(() => {
+  // ?lab = 모의 전투 랩, ?lab=tile = 타일 뽑기 랩, ?lab=world = 3D 지형 시연, ?lab=tiles = 3D 타일 도감
+  const [lab, setLab] = useState<'battle' | 'tile' | 'world' | 'tiles' | null>(() => {
     const q = new URLSearchParams(location.search)
     if (!q.has('lab')) return null
     const v = q.get('lab')
-    return v === 'tile' || v === 'world' ? v : 'battle'
+    return v === 'tile' || v === 'world' || v === 'tiles' ? v : 'battle'
   })
   const saved = loadSave()
   const leaveLab = () => {
@@ -49,6 +50,12 @@ export default function App() {
         <WorldLab onBack={leaveLab} />
       </Suspense>
     )
+  if (lab === 'tiles')
+    return (
+      <Suspense fallback={<p className="muted" style={{ padding: 16 }}>3D 화면 불러오는 중…</p>}>
+        <TileGallery onBack={leaveLab} />
+      </Suspense>
+    )
   if (online !== null) return <OnlineApp initialRoom={online} onBack={() => { history.replaceState(null, '', '/'); setOnline(null) }} />
   return run ? (
     <GameScreen key={run.id} initial={run.game} seats={run.seats} onExit={() => setRun(null)} />
@@ -60,6 +67,7 @@ export default function App() {
       onLab={() => setLab('battle')}
       onTileLab={() => setLab('tile')}
       onWorldLab={() => setLab('world')}
+      onTileGallery={() => setLab('tiles')}
     />
   )
 }
