@@ -67,7 +67,7 @@ export function TurnSteps({ game, phases, locked, onJump, onUndo, who }: Props) 
             🔒 무작위 결과를 본 뒤라 그 전으로는 되돌릴 수 없음
           </small>
         )}
-        <button className="undo" disabled={phases.length === 0} onClick={onUndo} title="이번 차례에 한 마지막 행동을 되돌립니다">
+        <button className="undo" disabled={phases.length === 0} onClick={onUndo} title="이번 차례에 한 마지막 행동을 되돌립니다 (PC: 우클릭)">
           ↶ 한 단계 되돌리기{phases.length > 0 ? ` (${phases.length})` : ''}
         </button>
       </span>

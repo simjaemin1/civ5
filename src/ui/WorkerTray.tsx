@@ -84,7 +84,7 @@ export function WorkerTray({ player, yields, place }: Props) {
   const liberty = player.policy === 'liberty'
 
   const start = (cityId: number, e: React.PointerEvent) => {
-    if (!place || place.free(cityId) <= 0) return
+    if (!place || place.free(cityId) <= 0 || e.button !== 0) return // 우클릭은 직전 동작 취소
     e.preventDefault()
     ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
     setDrag({ cityId, x: e.clientX, y: e.clientY, pointerId: e.pointerId })
@@ -125,10 +125,14 @@ export function WorkerTray({ player, yields, place }: Props) {
   }
 
   const pop = (
-    <div className="tray-pop" title="일꾼 수 / 행복 (일꾼은 행복을 넘을 수 없습니다)">
-      <Icon name="worker" size={18} /> <b>{total}</b>
-      <span className="tray-sep">/</span>
-      <Icon name="happy" size={18} /> <b>{cap}</b>
+    // 인구 상한: 😊 일꾼/행복 (일꾼은 행복을 넘을 수 없다)
+    <div className="tray-pop" title={`일꾼 ${total} / 행복 ${cap} (일꾼은 행복을 넘을 수 없습니다)`}>
+      <Icon name="happy" size={18} />
+      <b>
+        {total}
+        <span className="tray-sep">/</span>
+        {cap}
+      </b>
     </div>
   )
   const busy = player.busyWorkers > 0 && (
@@ -176,11 +180,12 @@ export function WorkerTray({ player, yields, place }: Props) {
                   <Res name="food" />
                   {g.growAt}+ = ▲성장
                 </span>
+                {/* 기근 조건: 성장 조건 바로 아래에 작게, 주석처럼 */}
                 {c.workers > 0 && (
-                  <span className={`pill down${g.state === 'famine' ? ' now' : ''}`} title={liberty ? '자유 정책: 식량이 모자라도 일꾼을 잃지 않습니다' : `식량 ${g.famineBelow} 미만이면 일꾼 −1`}>
-                    <Res name="food" />
+                  <small className={`rule-note${g.state === 'famine' ? ' now' : ''}`} title={liberty ? '자유 정책: 식량이 모자라도 일꾼을 잃지 않습니다' : `식량 ${g.famineBelow} 미만이면 일꾼 −1`}>
+                    ※ <Res name="food" />
                     {liberty ? '부족해도 유지 (자유)' : `${g.famineBelow - 1}↓ = ▼기근`}
-                  </span>
+                  </small>
                 )}
               </div>
             )}

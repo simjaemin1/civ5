@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { civById, ctxOf, tileYield } from '../../engine'
+import { WONDERS, civById, ctxOf, tileYield } from '../../engine'
+import { RESOURCE_ICON, resourceTip } from '../resourceIcons'
 import type { GameState, Player } from '../../engine'
 import { usePrefs } from '../prefsStore'
 import { CityTag } from '../icons'
@@ -236,9 +237,27 @@ function TileYields({ p, placed }: { p: Player; placed?: Set<number> }) {
           const worked = t.role === 'city' || (placed ? placed.has(t.card.id) : t.occupiedBy === undefined && city.placed.includes(t.card.id))
           const lost = t.occupiedBy !== undefined && t.occupiedBy !== p.id
           const parts = YIELD_ORDER.filter((k) => y[k] > 0)
-          if (!parts.length) return null
+          const res = t.card.resource
+          const wonder = t.card.wonder ? WONDERS[t.card.wonder] : undefined
+          if (!parts.length && !res && !wonder) return null
           return (
             <div key={t.card.id} data-tile={`${p.id}:${t.card.id}`} className={`tile-yield${worked && !lost ? ' worked' : ''}`}>
+              {res && (
+                // 마우스를 올리거나 (폰) 누르면 기술 연구로 늘어나는 산출을 보여 준다
+                <span className="ty ty-res" onClick={(e) => e.currentTarget.classList.toggle('open')}>
+                  {RESOURCE_ICON[res] ?? '◆'}
+                  <span className="res-tip">
+                    {resourceTip(res, p.techs).map((l, i) => (
+                      <span key={i}>{l}</span>
+                    ))}
+                  </span>
+                </span>
+              )}
+              {wonder && (
+                <span className="ty ty-res" title={wonder.name}>
+                  ✨
+                </span>
+              )}
               {parts.map((k) => (
                 <span key={k} className={`ty ty-${k}`}>
                   <Res name={k} />

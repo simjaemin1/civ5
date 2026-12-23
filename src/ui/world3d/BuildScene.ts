@@ -1,5 +1,8 @@
 import * as THREE from 'three'
-import type { TileCard } from '../../engine'
+import type { TileCard, Yield } from '../../engine'
+import { RES_NAME, RES_URL } from '../resUrls'
+import { RESOURCE_ICON, resourceTip } from '../resourceIcons'
+import { WONDERS } from '../../engine'
 import { cityModel, terrainModel, TILE } from './models'
 import { preloadParts } from './parts'
 import { thud } from './thud'
@@ -53,6 +56,11 @@ export class BuildScene {
   private slots: BuildSlot[] = []
   private slotObjs = new Map<string, { plate: THREE.Mesh; edge: THREE.LineSegments; label: HTMLElement }>()
   private tiles = new Map<number, TileObj>()
+  /** 타일 산출 (배지에 띄운다). 도시를 어디에 펼지 고를 수 있게 */
+  yieldOf: ((card: TileCard) => Yield) | null = null
+  /** 연구한 기술 (자원 설명의 ✓) */
+  techs: readonly string[] = []
+  private badges = new Map<number, HTMLElement>()
   private raycaster = new THREE.Raycaster()
   private pointer = new THREE.Vector2()
   private drag: { id: number; pointerId: number; start: { x: number; y: number }; moved: boolean } | null = null
@@ -167,6 +175,8 @@ export class BuildScene {
       if (ids.has(id)) continue
       this.scene.remove(o.group)
       this.tiles.delete(id)
+      this.badges.get(id)?.remove()
+      this.badges.delete(id)
     }
     let order = 0
     for (const card of hand) {
@@ -183,6 +193,14 @@ export class BuildScene {
         o = { card, group, home: new THREE.Vector3(), drop: { delay: 0.15 + order++ * STAGGER, y: DROP_FROM, vy: 0 } }
         this.tiles.set(card.id, o)
       }
+      if (!this.badges.has(card.id)) {
+        const b = yieldBadge(this.yieldOf?.(card), card, this.techs)
+        if (b) {
+          this.host.appendChild(b)
+          this.badges.set(card.id, b)
+        }
+      }
+      this.badges.get(card.id)?.classList.toggle('worked', slot?.kind !== 'waste')
       o.home.set(slot?.x ?? 0, 0, slot?.z ?? 0)
       if (o.drop) o.group.position.set(o.home.x, DROP_FROM, o.home.z)
     }
@@ -239,6 +257,7 @@ export class BuildScene {
     for (const o of this.slotObjs.values()) o.label.remove()
     this.renderer.dispose()
     el.remove()
+    for (const b of this.badges.values()) b.remove()
   }
 
   // ───────── 화면 맞추기 ─────────
@@ -309,7 +328,7 @@ export class BuildScene {
   }
 
   private onDown = (e: PointerEvent) => {
-    if (this.locked) return
+    if (this.locked || e.button !== 0) return // 우클릭은 직전 동작 취소에 쓴다
     this.setPointer(e)
     const o = this.pickTile()
     if (!o || o.drop) return
@@ -446,11 +465,18 @@ export class BuildScene {
     }
   }
 
-  /** 칸 이름표를 정한 자리(기본: 칸 앞쪽 가장자리)에 붙인다 */
+  /** 칸 이름표를 정한 자리(기본: 칸 앞쪽 가장자리)에 붙인다. 타일 산출 배지는 타일을 따라다닌다 */
   private placeLabels() {
     const w = this.host.clientWidth
     const h = this.host.clientHeight
     const v = new THREE.Vector3()
+    for (const [id, b] of this.badges) {
+      const o = this.tiles.get(id)
+      if (!o) continue
+      const p = o.group.position
+      v.set(p.x, p.y + 0.42, p.z - TILE * 0.2).project(this.camera)
+      b.style.transform = `translate(${((v.x + 1) / 2) * w}px, ${((1 - v.y) / 2) * h}px) translate(-50%, -100%)`
+    }
     for (const s of this.slots) {
       const o = this.slotObjs.get(s.key)
       if (!o) continue
@@ -460,4 +486,51 @@ export class BuildScene {
       o.label.style.transform = `translate(-50%, -50%) translate(${((v.x + 1) / 2) * w}px, ${((1 - v.y) / 2) * h}px)`
     }
   }
+}
+
+/** 타일 산출 배지 (식량·망치·금·과학, 0은 뺀다) */
+function yieldBadge(y: Yield | undefined, card: TileCard, techs: readonly string[]): HTMLElement | null {
+  if (!y) return null
+  const parts = (['food', 'hammer', 'gold', 'science'] as const).filter((k) => y[k] > 0)
+  const wonder = card.wonder ? WONDERS[card.wonder] : undefined
+  if (!parts.length && !card.resource && !wonder) return null
+  const el = document.createElement('div')
+  el.className = 'tile-yield build-yield'
+  // 자원 기호: 마우스를 올리거나 (폰) 누르면 기술 연구로 늘어나는 산출을 보여 준다
+  if (card.resource) {
+    const r = document.createElement('span')
+    r.className = 'ty ty-res'
+    r.textContent = RESOURCE_ICON[card.resource] ?? '◆'
+    const tip = document.createElement('span')
+    tip.className = 'res-tip'
+    for (const line of resourceTip(card.resource, techs)) {
+      const l = document.createElement('span')
+      l.textContent = line
+      tip.appendChild(l)
+    }
+    r.appendChild(tip)
+    r.addEventListener('pointerdown', (e) => e.stopPropagation())
+    r.addEventListener('click', () => r.classList.toggle('open'))
+    el.appendChild(r)
+  }
+  if (wonder) {
+    const w = document.createElement('span')
+    w.className = 'ty ty-res'
+    w.title = wonder.name
+    w.textContent = '✨'
+    el.appendChild(w)
+  }
+  for (const k of parts) {
+    const span = document.createElement('span')
+    span.className = `ty ty-${k}`
+    const img = document.createElement('img')
+    img.className = 'res-icon'
+    img.src = RES_URL[k]
+    img.alt = RES_NAME[k]
+    const b = document.createElement('b')
+    b.textContent = String(y[k])
+    span.append(img, b)
+    el.appendChild(span)
+  }
+  return el
 }
