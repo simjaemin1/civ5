@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import tilesData from '../../engine/data/tiles.json'
 import type { TileCard, Terrain } from '../../engine'
-import { PLAYER_COLORS, cityModel, developedModel, terrainModel, unitsModel } from './models'
+import { PLAYER_COLORS, cityModel, developedModel, showDeveloped, terrainModel, unitsModel, WORKER_COLOR } from './models'
 import { preloadParts } from './parts'
 
 type Item = { card: TileCard; label: string; worker?: string; flag?: string; city?: 'capital' | 'second'; dev?: boolean }
@@ -36,6 +36,9 @@ function items(): Item[] {
     { card: card(n + 16, ['정글', '언덕'], 'coal'), label: '정글+언덕 석탄 + 산업화 연구 뒤 = 지형은 그대로, 석탄 자리만 공장', dev: true },
     { card: card(n + 17, ['평지'], 'cattle'), label: '소 + 축산 연구 뒤 = 두 마리', dev: true },
     { card: card(n + 18, ['해안'], 'fish'), label: '물고기 + 광학 연구 뒤 = 두 마리', dev: true },
+    { card: card(n + 26, ['해안'], 'whale'), label: '고래 + 항해술 연구 뒤 = 몸을 드러냄 (전엔 물줄기만)', dev: true },
+    { card: card(n + 24, ['해안'], 'crab'), label: '게 + 항해술 연구 뒤 = 어선 갑판에 잡힌 게', dev: true },
+    { card: card(n + 25, ['해안'], 'pearls'), label: '진주 + 항해술 연구 뒤 = 어선 갑판에 잡힌 진주', dev: true },
     { card: card(n + 19, ['평지'], 'wheat'), label: '밀 + 농업 연구 뒤 = 누렇게 익음 (전엔 푸른 밀)', dev: true },
     { card: card(n + 20, ['정글'], 'banana'), label: '바나나 + 농업 연구 뒤 = 나무마다 주렁주렁', dev: true },
     { card: card(n + 21, ['정글'], 'cocoa'), label: '코코아 + 달력 연구 뒤 = 나무마다 주렁주렁', dev: true },
@@ -44,11 +47,11 @@ function items(): Item[] {
     { card: card(n + 14, ['평지'], 'salt'), label: '소금 + 채광 연구 뒤 = 광산 본부', dev: true },
     { card: card(n + 12, ['언덕'], 'coal'), label: '석탄 + 산업화 연구 뒤 = 공장', dev: true },
     { card: card(n + 13, ['사막'], 'aluminum'), label: '알루미늄 + 전기 연구 뒤 = 연구소', dev: true },
-    { card: card(n, ['평지'], 'horse'), label: '일꾼 무리 (평지)', worker: PLAYER_COLORS[0] },
-    { card: card(n + 1, ['숲']), label: '일꾼 무리 (숲)', worker: PLAYER_COLORS[1] },
-    { card: card(n + 2, ['해안'], 'fish'), label: '일꾼 = 배 (바다)', worker: PLAYER_COLORS[2] },
+    { card: card(n, ['평지'], 'horse'), label: '일꾼 무리 (평지)', worker: WORKER_COLOR },
+    { card: card(n + 1, ['숲']), label: '일꾼 무리 (숲)', worker: WORKER_COLOR },
+    { card: card(n + 2, ['해안'], 'fish'), label: '일꾼 = 배 (바다)', worker: WORKER_COLOR },
     { card: card(n + 3, ['언덕'], 'iron'), label: '장군 = 점령 깃발', flag: PLAYER_COLORS[3] },
-    { card: card(n + 4, ['평지'], 'wheat'), label: '몽골: 깃발이 일꾼을 에워쌈', worker: PLAYER_COLORS[4], flag: PLAYER_COLORS[4] },
+    { card: card(n + 4, ['평지'], 'wheat'), label: '몽골: 깃발이 일꾼을 에워쌈', worker: WORKER_COLOR, flag: PLAYER_COLORS[4] },
   )
   return out
 }
@@ -89,8 +92,7 @@ export function TileGallery({ onBack }: { onBack: () => void }) {
       const dev = it.dev ? developedModel(it.card) : null
       if (dev) {
         g.add(dev)
-        const ore = g.getObjectByName('ore') // 개발하면 원래 자원은 감춘다
-        if (ore) ore.visible = false
+        showDeveloped(g, true) // 원래 자원은 감추고 테두리 나무 열매는 보인다
       }
       g.position.set(((i % cols) - (cols - 1) / 2) * gap, 0, (Math.floor(i / cols) - (rows - 1) / 2) * gap)
       g.userData.label = it.label
