@@ -54,7 +54,7 @@ function mesh(geo: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0)
 
 
 /** 지형별 바닥 그림 (VARCO로 그린 이어 붙는 텍스처) */
-type Ground = 'plains' | 'forest' | 'jungle' | 'desert' | 'tundra' | 'snow' | 'marsh' | 'sea' | 'mountain' | 'hill' | 'dirt' | 'lake' | 'oasis'
+type Ground = 'plains' | 'forest' | 'jungle' | 'desert' | 'tundra' | 'snow' | 'marsh' | 'sea' | 'mountain' | 'hill' | 'dirt' | 'lake' | 'oasis' | 'oil' | 'oil_sea'
 const GROUND: Record<Terrain, Ground> = {
   평지: 'plains',
   정글: 'jungle',
@@ -174,10 +174,11 @@ function decorate(g: THREE.Group, t: Terrain, r: () => number, share: number, fr
     case '호수':
       break // 바닥 그림(물가 풀 + 호수)으로 그린다
     case '오아시스':
-      // 샘은 바닥 그림에 있다 (뒤쪽 오른편). 야자는 샘가에
-      palm(g, -0.08, -0.3, 1)
-      palm(g, 0.36, -0.04, 0.85)
-      palm(g, 0.3, -0.38, 0.75)
+      // 샘은 바닥 그림 가운데에 있다. 야자는 샘을 둘러싸게 (앞 왼쪽 모서리 일꾼 자리는 비운다)
+      palm(g, -0.32, -0.2, 1)
+      palm(g, 0.3, -0.28, 0.85)
+      palm(g, 0.36, 0.33, 0.8)
+      palm(g, 0.02, -0.36, 0.7)
       break
     case '습지':
       // 바닥 그림(풀 덤불 사이 물웅덩이) 위에 갈대 덤불 몇 개를 세워 평지와 확실히 다르게
@@ -478,14 +479,15 @@ function resourceModel(g: THREE.Group, res: string, y: number, sea: boolean, sma
     case 'stone':
       blocks(sub, 0, '#a09c94')
       break
-    case 'oil':
-      // 개발 전에는 검은 기름이 배어 나온 웅덩이(바다는 기름띠)만. 유정은 생물학을 연구하면 oilRig()로 따로 올린다
-      for (const [r, x, z] of sea ? [[0.2, 0, 0], [0.09, 0.2, 0.12], [0.07, -0.17, -0.14]] : [[0.17, 0, 0], [0.07, 0.19, 0.1], [0.05, -0.16, 0.12], [0.06, 0.1, -0.18]]) {
-        const pool = mesh(new THREE.CylinderGeometry(r, r, 0.01, 24), sea ? mat('#1c1812', { rough: 0.05, metal: 0.5, opacity: 0.75 }) : mat('#1a140e', { rough: 0.05, metal: 0.4 }), x, sea ? 0.045 : 0.006, z)
-        pool.castShadow = false
-        sub.add(pool)
-      }
+    case 'oil': {
+      // 개발 전: 땅에 배어 나온 기름(바다는 기름띠) 그림을 바닥에 얹는다 (VARCO, 배경은 투명). 시추 타워는 생물학을 연구하면 oilRig()로
+      const decal = new THREE.Mesh(new THREE.PlaneGeometry(0.84, 0.84), new THREE.MeshStandardMaterial({ map: texture(sea ? 'oil_sea' : 'oil'), transparent: true, depthWrite: false, roughness: 0.15, metalness: sea ? 0.2 : 0.1 }))
+      decal.rotation.x = -Math.PI / 2
+      decal.position.y = 0.004
+      decal.receiveShadow = true
+      sub.add(decal)
       break
+    }
     default:
       return
   }
