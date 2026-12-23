@@ -5,7 +5,7 @@ import { happiness, totalWorkers } from '../engine'
 import { growthOf } from './growth'
 import type { Growth } from './growth'
 import { CityTag, Icon, Res } from './icons'
-import { hoverTile, tileAt } from './workerDrag'
+import { hoverTile, setWorkerAnchor, tileAt } from './workerDrag'
 import { usePrefs } from './prefsStore'
 import type { TileTarget } from './workerDrag'
 
@@ -44,6 +44,8 @@ export interface TrayPlace {
   drop: (cityId: number, t: TileTarget) => void
   /** 올린 일꾼 토큰을 누르면: 그 도시에서 가장 나중에 올린 일꾼을 내린다 */
   recall: (cityId: number) => void
+  /** 토큰을 정찰 칸에 놓았다 (그 도시의 일꾼으로 정찰) */
+  scout?: (cityId: number) => void
   /** 정찰·맡아둔 타일에 쓰는 일꾼이 있는 도시 */
   scoutCity?: number
 }
@@ -53,6 +55,13 @@ interface Props {
   /** 도시별 식량 (배치 중이면 미리보기) */
   yields: TurnYields | null
   place?: TrayPlace
+}
+
+/** 화면 좌표 아래의 정찰 칸 */
+const scoutAt = (x: number, y: number) => document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-drop-scout]') ?? null
+const lightScout = (el: HTMLElement | null) => {
+  for (const x of document.querySelectorAll('[data-drop-scout].drop-hover')) if (x !== el) x.classList.remove('drop-hover')
+  el?.classList.add('drop-hover')
 }
 
 const GROWTH_TEXT: Record<Growth['state'], string> = { grow: '성장', capped: '행복 한도', keep: '유지', famine: '기근', skip: '정산 없음' }
@@ -83,11 +92,20 @@ export function WorkerTray({ player, yields, place }: Props) {
   const move = (e: React.PointerEvent) => {
     if (!drag || e.pointerId !== drag.pointerId) return
     setDrag({ ...drag, x: e.clientX, y: e.clientY })
+    lightScout(scoutAt(e.clientX, e.clientY))
     const t = tileAt(e.clientX, e.clientY)
     hoverTile(t && t.playerId === player.id && t.cityId === drag.cityId ? t : null)
   }
   const end = (e: React.PointerEvent) => {
     if (!drag || e.pointerId !== drag.pointerId) return
+    const sc = scoutAt(e.clientX, e.clientY)
+    lightScout(null)
+    if (sc) {
+      hoverTile(null)
+      setDrag(null)
+      place?.scout?.(drag.cityId)
+      return
+    }
     const t = tileAt(e.clientX, e.clientY)
     hoverTile(null)
     setDrag(null)
@@ -101,17 +119,27 @@ export function WorkerTray({ player, yields, place }: Props) {
     }
   }
   const cancel = () => {
+    lightScout(null)
     hoverTile(null)
     setDrag(null)
   }
 
+  const pop = (
+    <div className="tray-pop" title="일꾼 수 / 행복 (일꾼은 행복을 넘을 수 없습니다)">
+      <Icon name="worker" size={18} /> <b>{total}</b>
+      <span className="tray-sep">/</span>
+      <Icon name="happy" size={18} /> <b>{cap}</b>
+    </div>
+  )
+  const busy = player.busyWorkers > 0 && (
+    <div className="tray-busy" title="선전포고에 묶인 일꾼 (전투가 시작되면 돌아옵니다)">
+      ⚔ <Icon name="worker" size={18} /> {player.busyWorkers}
+    </div>
+  )
+
   const tray = (
     <aside className={`worker-tray${place ? ' live' : ''}${floating ? ' floating' : ''}`} aria-label="일꾼 토큰">
-      <div className="tray-pop" title="일꾼 수 / 행복 (일꾼은 행복을 넘을 수 없습니다)">
-        <Icon name="worker" size={18} /> <b>{total}</b>
-        <span className="tray-sep">/</span>
-        <Icon name="happy" size={18} /> <b>{cap}</b>
-      </div>
+      {!floating && pop}
       {player.cities.map((c) => {
         const food = yields?.cities.find((y) => y.cityId === c.id)?.food ?? 0
         const g = growthOf({ food, workers: c.workers, total, cap, liberty, skip })
@@ -120,7 +148,18 @@ export function WorkerTray({ player, yields, place }: Props) {
         const scout = (player.scouting || player.held) && player.scoutCity === c.id ? 1 : 0
         const rest = Math.max(0, c.workers - on - free - scout) // 선전포고에 묶였거나 놀고 있는 일꾼
         return (
-          <section key={c.id} className="tray-city">
+          <section
+            key={c.id}
+            className="tray-city"
+            // 3D 지도: 이 도시 타일 옆 빈 칸에 일꾼 무리로 선다 (장면이 매 프레임 자리를 옮긴다)
+            ref={floating ? (el) => setWorkerAnchor(`${player.id}:${c.id}`, el) : undefined}
+          >
+            {floating && c.id === player.cities[0].id && (
+              <div className="tray-top">
+                {pop}
+                {busy}
+              </div>
+            )}
             <div className="tray-head">
               <CityTag id={c.id} />
               <span className={`tray-food g-${g.state}`} title="이번 차례 식량 (연구에 쓰면 줄어듭니다)">
@@ -182,12 +221,8 @@ export function WorkerTray({ player, yields, place }: Props) {
           </section>
         )
       })}
-      {player.busyWorkers > 0 && (
-        <div className="tray-busy" title="선전포고에 묶인 일꾼 (전투가 시작되면 돌아옵니다)">
-          ⚔ <Icon name="worker" size={18} /> {player.busyWorkers}
-        </div>
-      )}
-      {place && <small className="tray-hint">✋ 토큰을 끌어 {floating ? '지도의 ' : ''}타일에 올리기 · 올린 토큰을 누르면 내리기</small>}
+      {!floating && busy}
+      {place && !floating && <small className="tray-hint">✋ 토큰을 끌어 타일에 올리기 · 올린 토큰을 누르면 내리기</small>}
       {drag &&
         createPortal(
           <div className="token-ghost" style={{ left: drag.x, top: drag.y }}>

@@ -13,11 +13,14 @@ export function ScoutBox({
   player,
   dispatch,
   canScout,
-}: PanelProps & { canScout?: { ok: boolean; why?: string; cities?: { id: number; free: number }[] } }) {
-  const placePhase = game.phase === 'place'
+  noButton,
+}: PanelProps & { canScout?: { ok: boolean; why?: string; cities?: { id: number; free: number }[] }; noButton?: boolean }) {
+  // 일꾼 배치 화면은 정찰 버튼 대신 정찰 칸(ScoutSlot)에 일꾼을 끌어 놓는다
+  const placePhase = game.phase === 'place' && !noButton
+  const listPhase = game.phase === 'place'
   // 도시가 둘 이상이면 정찰을 누를 때 어느 도시의 일꾼을 쓸지 고른다 (남는 일꾼이 없는 도시는 흐리게)
   const [asking, setAsking] = useState(false)
-  if (!player.scouted && !player.held && !placePhase) return null
+  if (!player.scouted && !player.held && !listPhase) return null
   const cities = canScout?.ok ? canScout.cities : undefined
   const seen = scoutedCards(player)
   return (

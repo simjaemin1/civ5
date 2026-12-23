@@ -8,11 +8,12 @@ import { TileView } from '../TileView'
 import { ScoutBox } from './ScoutBox'
 import { RecallBox } from './RecallBox'
 import { deckSize } from '../gameInfo'
-import { ICON } from '../format'
 import type { PanelProps } from './types'
 import { ConfirmButton } from '../ConfirmButton'
 import { Help } from '../prefs'
 import { WorkerTray } from '../WorkerTray'
+import { Forecast } from '../Forecast'
+import { ScoutSlot } from '../ScoutSlot'
 import type { TrayPlace } from '../WorkerTray'
 
 /**
@@ -139,6 +140,9 @@ export function PlacePanel({ game, player, dispatch }: PanelProps) {
         if (e) setEnemy(enemy.filter((x) => x !== e))
       }
     },
+    scout: (cityId) => {
+      if (canScout.ok) dispatch({ type: 'scout', ...(player.cities.length > 1 ? { cityId } : {}) })
+    },
     scoutCity: player.scoutCity ?? undefined,
   }
 
@@ -251,27 +255,12 @@ export function PlacePanel({ game, player, dispatch }: PanelProps) {
             </label>
           </p>
         )}
-        <ScoutBox game={game} player={player} dispatch={dispatch} canScout={canScout} />
+        <ScoutSlot canScout={canScout} busy={!!(player.scouting || player.held)} compass={player.techs.includes('compass')} />
+        <ScoutBox game={game} player={player} dispatch={dispatch} canScout={canScout} noButton />
         <RecallBox game={game} player={player} dispatch={dispatch} />
         {warHint && <p className="war-hint">⚔ {warHint}</p>}
         <div className="row place-confirm">
-          {preview.ok ? (
-            <span>
-              예상 산출:{' '}
-              {preview.y.cities.map((c) => (
-                <span key={c.cityId} style={{ marginRight: 12 }}>
-                  <CityTag id={c.cityId} /> {ICON.food}
-                  {c.food} {ICON.hammer}
-                  {c.hammer}
-                </span>
-              ))}
-              {ICON.science}
-              {preview.y.science} {ICON.gold}
-              {preview.y.gold}
-            </span>
-          ) : (
-            <span className="error">{preview.msg}</span>
-          )}
+          {preview.ok ? <Forecast y={preview.y} /> : <span className="error">{preview.msg}</span>}
           <ConfirmButton className="primary confirm-btn" hotkey disabled={!preview.ok} warn={idleWarn} onClick={() => dispatch({ type: 'placeWorkers', placements })}>
             배치 확정
           </ConfirmButton>
