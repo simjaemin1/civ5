@@ -6,6 +6,7 @@ import { describeSpot } from './describe'
 import type { TileSpot } from './layout'
 import type { TileMark } from './WorldScene'
 import { WorldScene } from './WorldScene'
+import { addTileFinder } from '../workerDrag'
 
 /**
  * 이미 화면에 그린 적 있는 타일 (게임·문명별). 판은 단계가 바뀔 때마다 새로 그려지므로,
@@ -33,7 +34,16 @@ export function Board3D(props: BoardProps) {
     w.onHover = setHover
     w.onTileClick = (cityId, tileId) => latest.current.onTileClick?.(cityId, tileId)
     sceneRef.current = w
+    // 일꾼 토큰을 이 판의 타일에 끌어 놓을 수 있게 한다
+    const off = addTileFinder({
+      at: (x, y) => {
+        const s = w.tileAt(x, y)
+        return s && s.tile.role !== 'city' ? { playerId: latest.current.player.id, cityId: s.cityId, tileId: s.tile.card.id } : null
+      },
+      hover: (t) => w.dropHover(t ? latest.current.player.id : null, t?.tileId ?? null),
+    })
     return () => {
+      off()
       w.dispose()
       sceneRef.current = null
     }

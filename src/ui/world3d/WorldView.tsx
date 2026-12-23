@@ -9,6 +9,7 @@ import type { TileSpot } from './layout'
 import { PLAYER_COLORS } from './models'
 import type { Territory, TileMark } from './WorldScene'
 import { WorldScene } from './WorldScene'
+import { addTileFinder } from '../workerDrag'
 
 /** 이미 화면에 그린 적 있는 타일 (게임·문명별): 처음 보는 타일만 떨어뜨린다 */
 const seenTiles = new Map<string, Set<number>>()
@@ -36,7 +37,16 @@ export function WorldView({ game, focusId, store }: { game: GameState; focusId: 
       if (a && a.player.id === playerId) a.onTileClick?.(cityId, tileId)
     }
     sceneRef.current = w
+    // 일꾼 토큰을 지도 위 타일에 끌어 놓을 수 있게 한다
+    const off = addTileFinder({
+      at: (x, y) => {
+        const s = w.tileAt(x, y)
+        return s && s.tile.role !== 'city' ? { playerId: s.playerId, cityId: s.cityId, tileId: s.tile.card.id } : null
+      },
+      hover: (t) => w.dropHover(t?.playerId ?? null, t?.tileId ?? null),
+    })
     return () => {
+      off()
       w.dispose()
       sceneRef.current = null
     }

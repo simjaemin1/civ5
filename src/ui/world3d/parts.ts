@@ -127,6 +127,8 @@ function startLoading() {
         templates.set(name, t)
         for (const w of waiting.get(name) ?? []) fill(w.holder, t, w.tint)
         waiting.delete(name)
+        for (const r of ready.get(name) ?? []) r()
+        ready.delete(name)
       },
       undefined,
       () => waiting.delete(name), // 못 불러오면 그 자리는 비워 둔다
@@ -150,6 +152,15 @@ export function part(name: PartName, size: number, tint?: string): THREE.Group {
     waiting.set(name, list)
   }
   return holder
+}
+
+const ready = new Map<PartName, (() => void)[]>()
+
+/** 부품을 다 불러왔을 때 끝나는 약속 (그림 한 장으로 찍어 둘 때) */
+export function partLoaded(name: PartName): Promise<void> {
+  startLoading()
+  if (templates.has(name)) return Promise.resolve()
+  return new Promise((res) => ready.set(name, [...(ready.get(name) ?? []), res]))
 }
 
 /** 미리 불러오기 (3D 화면을 켤 때) */

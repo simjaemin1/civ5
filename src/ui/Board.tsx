@@ -128,7 +128,12 @@ function CityBoard({ game, player, city, placed, generalPlaced, onTileClick, isD
       </h3>
       <div className="city-grid" style={{ gridTemplateColumns: `repeat(${grid.cols}, minmax(84px, 118px))` }}>
         {grid.cells.map((c) => (
-          <div key={c.key} style={{ gridColumn: c.col, gridRow: c.row }}>
+          <div
+            key={c.key}
+            style={{ gridColumn: c.col, gridRow: c.row }}
+            // 일꾼 토큰을 끌어 놓을 수 있는 타일 (workerDrag가 화면 좌표로 찾는다)
+            {...(c.tile && c.tile.role !== 'city' ? { 'data-drop-tile': '', 'data-player': player.id, 'data-city': city.id, 'data-tile': c.tile.card.id } : {})}
+          >
             {c.tile ? render(c.tile) : render(undefined, c.label)}
           </div>
         ))}

@@ -8,7 +8,10 @@ const KEY = 'civ5-ui-prefs'
 function load(): Prefs {
   try {
     const raw = localStorage.getItem(KEY)
-    return raw ? { ...DEFAULT_PREFS, ...JSON.parse(raw) } : DEFAULT_PREFS
+    // 처음 쓰는 사람과, 3D 기본 전환 전에 저장한 설정은 3D 지도 화면으로 시작한다 (설정에서 끌 수 있다)
+    if (!raw) return { ...DEFAULT_PREFS, view3d: true }
+    const saved = JSON.parse(raw) as Partial<Prefs> & { ui3d?: number }
+    return { ...DEFAULT_PREFS, ...saved, ...(saved.ui3d === 1 ? {} : { view3d: true }) }
   } catch {
     return DEFAULT_PREFS
   }
@@ -18,7 +21,7 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
   const [prefs, setPrefs] = useState(load)
   useEffect(() => {
     try {
-      localStorage.setItem(KEY, JSON.stringify(prefs))
+      localStorage.setItem(KEY, JSON.stringify({ ...prefs, ui3d: 1 }))
     } catch {
       /* 저장 불가 환경이면 무시 */
     }

@@ -492,6 +492,21 @@ export class WorldScene {
     return id === undefined ? null : (this.spots.find((s) => s.tile.card.id === id) ?? null)
   }
 
+  /** 화면 좌표(clientX/Y)에 있는 타일. 그 자리를 패널 등 다른 요소가 덮고 있으면 null (일꾼 토큰을 끌어 놓을 때) */
+  tileAt(clientX: number, clientY: number): TileSpot | null {
+    const el = this.renderer.domElement
+    if (document.elementFromPoint(clientX, clientY) !== el) return null
+    const r = el.getBoundingClientRect()
+    this.pointer.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1)
+    return this.pick()
+  }
+
+  /** 끌고 있는 일꾼 토큰이 놓일 타일을 들어 올려 보인다 */
+  dropHover(playerId: number | null, tileId: number | null) {
+    const s = tileId === null ? null : (this.spots.find((x) => x.playerId === playerId && x.tile.card.id === tileId) ?? null)
+    this.setHover(s)
+  }
+
   private setHover(s: TileSpot | null) {
     const id = s && this.canClick(s) ? s.tile.card.id : null
     this.hoverId = id
