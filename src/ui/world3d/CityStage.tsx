@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import type { TileCard } from '../../engine'
+import type { TileCard, Yield } from '../../engine'
 import type { BuildSlot } from './BuildScene'
 import { BuildScene } from './BuildScene'
 
@@ -14,6 +14,9 @@ export interface CityStageProps {
   onMove: (tileId: number, slotKey: string) => void
   onTap: (tileId: number) => void
   onHover: (card: TileCard | null) => void
+  /** 타일 산출 (타일 위 배지) */
+  yieldOf: (card: TileCard) => Yield
+  techs: readonly string[]
   /** 성이 솟는 연출을 부를 함수를 바깥에 건넨다 */
   bindBuild: (build: ((cityTileId: number) => Promise<void>) | null) => void
 }
@@ -32,6 +35,8 @@ export function CityStage(props: CityStageProps) {
     s.onMove = (id, key) => latest.current.onMove(id, key)
     s.onTap = (id) => latest.current.onTap(id)
     s.onHover = (c) => latest.current.onHover(c)
+    s.yieldOf = (c) => latest.current.yieldOf(c)
+    s.techs = latest.current.techs
     scene.current = s
     if (import.meta.env.DEV) Object.assign(window, { __build3d: s }) // 화면 시험(Playwright)에서 칸 위치를 묻는다
     latest.current.bindBuild((id) => s.build(id))

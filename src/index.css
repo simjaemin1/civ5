@@ -1085,3 +1085,56 @@ button.tile.empty.build-cell.target { border-color: var(--accent); color: var(--
   .forecast.floating { bottom: 128px; }
 }
 @media (max-width: 600px) { .world-mode.placing .world-hover { display: none; } }
+
+/* 우클릭 취소 알림 */
+.undo-toast {
+  position: fixed;
+  left: 50%;
+  top: 90px;
+  z-index: 10000;
+  transform: translateX(-50%);
+  padding: 6px 16px;
+  font-weight: 800;
+  color: #fff;
+  background: rgba(20, 16, 12, 0.85);
+  border-radius: 16px;
+  pointer-events: none;
+  animation: undo-toast 0.7s ease-out forwards;
+}
+@keyframes undo-toast {
+  0% { opacity: 0; transform: translate(-50%, 6px); }
+  20% { opacity: 1; transform: translate(-50%, 0); }
+  100% { opacity: 0; transform: translate(-50%, -8px); }
+}
+.build3d .build-yield { z-index: 3; opacity: 1; filter: none; }
+/* 성장 조건 아래 기근 조건 (작은 주석) */
+.tray-rule { flex-direction: column; align-items: center; gap: 1px; }
+.rule-note { display: inline-flex; align-items: center; gap: 2px; font-size: 11px; line-height: 15px; color: rgba(246, 234, 208, 0.7); }
+.rule-note .res-icon { height: 0.95em; }
+.rule-note.now { color: #ffb4a8; font-weight: 700; }
+.tile-yield .ty-res { font-size: 20px; line-height: 24px; padding-right: 3px; margin-right: 1px; border-right: 1px solid rgba(255, 255, 255, 0.25); filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.6)); }
+/* 자원 설명 (마우스 올리기 / 폰에서 누르기) */
+.tile-yield .ty-res { position: relative; pointer-events: auto; cursor: help; }
+.res-tip {
+  display: none;
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  transform: translateX(-50%);
+  z-index: 5;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 10px;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: #fff;
+  background: rgba(20, 16, 12, 0.95);
+  border: 1px solid rgba(255, 214, 120, 0.6);
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  filter: none;
+}
+.ty-res:hover .res-tip, .ty-res.open .res-tip { display: flex; }
+.tile-yield:has(.ty-res:hover), .tile-yield:has(.ty-res.open) { z-index: 6; opacity: 1; filter: none; }

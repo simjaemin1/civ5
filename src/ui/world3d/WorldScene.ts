@@ -123,6 +123,10 @@ export class WorldScene {
     this.controls.maxPolarAngle = 1.25
     this.controls.minDistance = 3
     this.controls.maxDistance = 22
+    this.controls.addEventListener('start', () => {
+      this.follow = false
+      this.flight = null
+    })
 
     // 빛: 하늘빛 + 해(그림자)
     this.scene.add(new THREE.HemisphereLight('#dff1ff', '#6b5a3a', 1.1))
@@ -265,7 +269,8 @@ export class WorldScene {
   private aim(playerId: number, jump: boolean) {
     const c = this.centers.get(playerId)
     if (!c) return
-    this.camTarget.set(c.x, 0, c.z + 0.3)
+    // 영토를 화면 아래쪽에 둔다 (위쪽은 패널이 덮으므로 비워 두고, 아래에 빈 바다를 남기지 않는다)
+    this.camTarget.set(c.x, 0, c.z - 0.3 - c.span * 0.1)
     // 여러 문명을 한 지도에 그릴 때는 이웃 섬도 조금 보이게 더 멀리서 본다
     this.fitDist = Math.min(18, Math.max(4.2, (c.span + 1) * (this.inputs.size > 1 ? 1.65 : 1.3)))
     this.sun.position.set(c.x + 6, 10, c.z + 4)
@@ -311,6 +316,7 @@ export class WorldScene {
 
   /** 카메라를 지금 볼 곳 위로 부드럽게 옮긴다 */
   private flyTo() {
+    this.follow = true
     const d = this.fitDist / Math.SQRT2
     this.flight = { from: this.camera.position.clone(), to: new THREE.Vector3(this.camTarget.x, this.camTarget.y + d * 1.05, this.camTarget.z + d), t: 0 }
     if (this.tiles.size === 0 || this.firstFrame) {
@@ -321,6 +327,8 @@ export class WorldScene {
     }
   }
   private flight: { from: THREE.Vector3; to: THREE.Vector3; t: number } | null = null
+  /** 카메라가 영토 가운데(camTarget)를 따라가는 중인가 (지도를 끌면 멈춘다) */
+  private follow = true
   private firstFrame = true
 
   private landed(o: TileObj) {
@@ -366,8 +374,8 @@ export class WorldScene {
     this.raf = requestAnimationFrame(this.loop)
     const dt = Math.min(this.clock.getDelta(), 0.05)
     const time = this.clock.elapsedTime
-    // 카메라가 영토 가운데를 따라간다
-    this.controls.target.lerp(this.camTarget, this.flight ? 0.12 : 0.04)
+    // 카메라가 영토 가운데를 따라간다. 지도를 직접 끌어 옮기면 그때부터는 따라가지 않는다 (끌어 놓은 자리에 머문다)
+    if (this.follow) this.controls.target.lerp(this.camTarget, this.flight ? 0.12 : 0.04)
     if (this.flight) {
       const f = this.flight
       f.t = Math.min(1, f.t + dt / 0.6)

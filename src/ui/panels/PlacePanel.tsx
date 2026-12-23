@@ -12,6 +12,7 @@ import type { PanelProps } from './types'
 import { ConfirmButton } from '../ConfirmButton'
 import { Help } from '../prefs'
 import { WorkerTray } from '../WorkerTray'
+import { useRightUndo } from '../rightUndo'
 import { Forecast } from '../Forecast'
 import { ScoutSlot } from '../ScoutSlot'
 import type { TrayPlace } from '../WorkerTray'
@@ -70,6 +71,18 @@ export function PlacePanel({ game, player, dispatch }: PanelProps) {
   const [generals, setGenerals] = useState<Set<number>>(initial.generals)
   const [enemy, setEnemy] = useState<Placement[]>(initial.enemy)
   const [mode, setMode] = useState<'worker' | 'general'>('worker')
+  // 우클릭으로 직전에 올리거나 내린 것을 취소한다
+  const [past, setPast] = useState<{ placed: Set<number>; generals: Set<number>; enemy: Placement[] }[]>([])
+  const save = () => setPast([...past, { placed, generals, enemy }])
+  useRightUndo(() => {
+    if (!past.length) return false
+    const last = past[past.length - 1]
+    setPlaced(last.placed)
+    setGenerals(last.generals)
+    setEnemy(last.enemy)
+    setPast(past.slice(0, -1))
+    return true
+  })
   // 몽골: 일꾼을 올리려고 누른 점령 타일 (어느 도시의 일꾼을 쓸지 묻는 창)
   const [askEnemy, setAskEnemy] = useState<{ playerId: number; cityId: number; tileId: number } | null>(null)
   const civ = civById(player.civId)
@@ -107,6 +120,7 @@ export function PlacePanel({ game, player, dispatch }: PanelProps) {
       const next = new Set(generals)
       if (next.has(tileId)) next.delete(tileId)
       else if (next.size < player.generals && !placed.has(tileId)) next.add(tileId)
+      save()
       setGenerals(next)
       return
     }
@@ -115,6 +129,7 @@ export function PlacePanel({ game, player, dispatch }: PanelProps) {
     else {
       if (onCityOf(cityId) < cap(city) && used + reserved < total && !generals.has(tileId)) next.add(tileId)
     }
+    if (next.size !== placed.size) save()
     setPlaced(next)
   }
 
@@ -130,14 +145,22 @@ export function PlacePanel({ game, player, dispatch }: PanelProps) {
       if (!tile || tile.role === 'city' || placed.has(t.tileId) || generals.has(t.tileId)) return
       if (tile.occupiedBy !== undefined && tile.occupiedBy !== player.id) return
       const city = player.cities.find((c) => c.id === cityId)!
-      if (onCityOf(cityId) < cap(city) && used + reserved < total) setPlaced(new Set([...placed, t.tileId]))
+      if (onCityOf(cityId) < cap(city) && used + reserved < total) {
+        save()
+        setPlaced(new Set([...placed, t.tileId]))
+      }
     },
     recall: (cityId) => {
       const last = [...placed].reverse().find((id) => cityOf(id).id === cityId)
-      if (last !== undefined) setPlaced(new Set([...placed].filter((id) => id !== last)))
-      else {
+      if (last !== undefined) {
+        save()
+        setPlaced(new Set([...placed].filter((id) => id !== last)))
+      } else {
         const e = [...enemy].reverse().find((x) => x.cityId === cityId)
-        if (e) setEnemy(enemy.filter((x) => x !== e))
+        if (e) {
+          save()
+          setEnemy(enemy.filter((x) => x !== e))
+        }
       }
     },
     scout: (cityId) => {
@@ -198,12 +221,16 @@ export function PlacePanel({ game, player, dispatch }: PanelProps) {
     return Math.min(cap(c) - onCityOf(cityId), total - reserved - used)
   }
   const clickEnemy = (src: { playerId: number; cityId: number; tileId: number }) => {
-    if (enemy.some((e) => e.tileId === src.tileId)) setEnemy(enemy.filter((e) => e.tileId !== src.tileId))
+    if (enemy.some((e) => e.tileId === src.tileId)) {
+      save()
+      setEnemy(enemy.filter((e) => e.tileId !== src.tileId))
+    }
     else setAskEnemy(src)
   }
   const putEnemy = (src: { playerId: number; cityId: number; tileId: number }, cityId: number) => {
     setAskEnemy(null)
     if (freeIn(cityId) <= 0) return
+    save()
     setEnemy([...enemy, { cityId, tileId: src.tileId, enemy: { playerId: src.playerId, cityId: src.cityId } }])
   }
 
@@ -225,6 +252,7 @@ export function PlacePanel({ game, player, dispatch }: PanelProps) {
           })}
           <button
             onClick={() => {
+              save()
               setPlaced(new Set())
               setGenerals(new Set())
               setEnemy([])
@@ -235,6 +263,7 @@ export function PlacePanel({ game, player, dispatch }: PanelProps) {
           </button>
           <button
             onClick={() => {
+              save()
               setPlaced(new Set(initial.placed))
               setGenerals(new Set(initial.generals))
               setEnemy(initial.enemy)

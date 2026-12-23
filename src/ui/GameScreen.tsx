@@ -34,6 +34,7 @@ import { TurnSteps } from './TurnSteps'
 import { useEnterHotkey, useTurnTitle } from './hooks'
 import { revealsInfo, turnKey } from './gameInfo'
 import { WorkerTray } from './WorkerTray'
+import { useRightUndo } from './rightUndo'
 
 const PHASE: Record<GameState['phase'], string> = {
   setup: '게임 준비',
@@ -179,6 +180,12 @@ export function GameScreen({ initial, seats, onExit }: Props) {
   }
   const turnHistory = history.slice(turnStart)
   const undoInTurn = () => turnHistory.length && restore(history.length - 1, false)
+  // PC 우클릭 = 한 단계 되돌리기 (패널 안에서 먼저 취소할 것이 없을 때)
+  useRightUndo(() => {
+    if (!turnHistory.length || actorSeat.ai || curtain || over) return false
+    restore(history.length - 1, false)
+    return true
+  }, 0)
   const jumpInTurn = (i: number) => restore(turnStart + i, false)
 
   const yields = player.turn?.yields

@@ -5,6 +5,7 @@ import type { Player } from '../../engine'
 import { ConfirmButton } from '../ConfirmButton'
 import { Res } from '../icons'
 import { usePrefs } from '../prefsStore'
+import { useRightUndo } from '../rightUndo'
 import type { ResName } from '../resUrls'
 import cityIcon from '../../assets/icons/city.png'
 import type { BuildSlot } from '../world3d/BuildScene'
@@ -53,6 +54,8 @@ export function CityBuilder({ hand, player, label, onBuild, extra, wasteland }: 
     return init
   })
   const [held, setHeld] = useState<number | null>(null)
+  // 우클릭으로 직전 자리 바꾸기를 취소한다
+  const [past, setPast] = useState<Partial<Record<Cell, number>>[]>([])
   const [hover, setHover] = useState<TileCard | null>(null)
   const [building, setBuilding] = useState(false)
   const build = useRef<((id: number) => Promise<void>) | null>(null)
@@ -73,9 +76,21 @@ export function CityBuilder({ hand, player, label, onBuild, extra, wasteland }: 
       if (there !== undefined) next[from] = there
       else delete next[from]
     }
+    setPast([...past, at])
     setAt(next)
     setHeld(null)
   }
+  useRightUndo(() => {
+    if (building) return false
+    if (held !== null) {
+      setHeld(null)
+      return true
+    }
+    if (!past.length) return false
+    setAt(past[past.length - 1])
+    setPast(past.slice(0, -1))
+    return true
+  })
   const tap = (id: number) => {
     if (held === null) setHeld(id)
     else if (held === id) setHeld(null)
@@ -131,6 +146,8 @@ export function CityBuilder({ hand, player, label, onBuild, extra, wasteland }: 
             onMove={(id, key) => put(id, key as Cell)}
             onTap={tap}
             onHover={setHover}
+            yieldOf={(c) => tileYield(c, ctxOf(player))}
+            techs={player.techs}
             bindBuild={(f) => (build.current = f)}
           />
         </Suspense>
