@@ -279,11 +279,11 @@ function hillModel(ground: Ground, seed: number, top = HILL_H): THREE.Mesh {
 
 /** 언덕 경사면(flat이면 평평한 땅)에 바로 박힌 광물 (바위 없이). 덩어리 절반쯤이 땅에 묻힌다 */
 function hillOre(g: THREE.Group, res: string, flat = false) {
-  const ore: Record<string, { color: string; metal?: number; emissive?: string; shape: 'gem' | 'chunk' | 'block' }> = {
+  const ore: Record<string, { color: string; metal?: number; emissive?: string; shape: 'gem' | 'chunk' | 'block' | 'vein' }> = {
     iron: { color: '#8a4a33', metal: 0.7, shape: 'chunk' },
     gems: { color: '#e9fbff', metal: 0.2, emissive: '#3c6f80', shape: 'gem' },
     gold: { color: '#f2c230', metal: 0.9, emissive: '#5a4300', shape: 'chunk' },
-    copper: { color: '#d0703a', metal: 0.45, emissive: '#3a1606', shape: 'chunk' },
+    copper: { color: '#d0703a', metal: 0.45, emissive: '#3a1606', shape: 'vein' },
     uranium: { color: '#86ff5c', metal: 0.1, emissive: '#2f9a14', shape: 'gem' },
     coal: { color: '#222222', metal: 0.2, shape: 'chunk' },
     marble: { color: '#f3f1ec', shape: 'block' },
@@ -297,11 +297,26 @@ function hillOre(g: THREE.Group, res: string, flat = false) {
     [0, 0, 1.6], [0.1, -0.06, 1.3], [-0.09, -0.08, 1.2], [-0.05, 0.1, 1.2], [0.12, 0.1, 1.1],
     [0.22, -0.02, 1], [-0.2, -0.16, 0.9], [0.05, -0.22, 1], [0.2, 0.22, 0.9], [-0.24, 0.0, 0.85], [0.26, -0.2, 0.8], [0.02, 0.26, 0.85],
   ]
+  // 광맥(구리)은 덩어리 사이사이에 작은 조각을 더 깐다
+  if (o.shape === 'vein')
+    spots.push([0.06, 0.05, 0.8], [-0.04, -0.03, 0.9], [0.16, 0.04, 0.7], [-0.14, 0.04, 0.75], [0.1, -0.15, 0.7], [-0.12, -0.2, 0.7], [0.15, 0.17, 0.7], [-0.1, 0.2, 0.7])
+  const surf = (x: number, z: number) => (flat ? 0 : hillH(x, z))
   for (const [x, z, k] of spots) {
     if (Math.hypot(x - FRONT.x, z - FRONT.z) < 0.18) continue
     const y = BASE_H + (flat ? -0.012 : hillH(x, z))
     let mm: THREE.Mesh
-    if (o.shape === 'block') {
+    if (o.shape === 'vein') {
+      // 땅에 눌러 박힌 납작한 광맥: 대부분 묻히고 윗면만 경사면 위로 살짝 드러난다
+      const size = 0.05 * k
+      mm = mesh(new THREE.IcosahedronGeometry(size, 1), m, x, BASE_H + surf(x, z) - size * 0.12, z)
+      const d = 0.01
+      const dx = (surf(x + d, z) - surf(x - d, z)) / (2 * d)
+      const dz = (surf(x, z + d) - surf(x, z - d)) / (2 * d)
+      mm.rotation.set(Math.atan(dz), 0, -Math.atan(dx)) // 경사면을 따라 눕힌다
+      mm.scale.set(1.5, 0.32, 1.1)
+      mm.rotateY(k * 7 + x * 11)
+      mm.castShadow = false
+    } else if (o.shape === 'block') {
       mm = mesh(new THREE.BoxGeometry(0.11 * k, 0.08 * k, 0.08 * k), m, x, y + 0.01 * k, z)
       mm.rotation.set(x * 1.5, k * 2, -z * 1.5)
     } else {
@@ -491,13 +506,69 @@ const ORE_COLOR: Record<string, { color: string; metal?: number; emissive?: stri
   aluminum: { color: '#b45a3a' },
 }
 
+/** 노란 바탕에 검은 방사능 기호 두 개 (드럼통 옆면을 한 바퀴 감는다) */
+let drumSide: THREE.Texture | null = null
+function drumTexture(): THREE.Texture {
+  if (drumSide) return drumSide
+  const cv = document.createElement('canvas')
+  cv.width = 512
+  cv.height = 256
+  const c = cv.getContext('2d')!
+  c.fillStyle = '#f2c81e'
+  c.fillRect(0, 0, 512, 256)
+  // 테두리 띠 (통의 둥근 테)
+  c.fillStyle = '#b8901a'
+  for (const y of [0, 74, 174, 244]) c.fillRect(0, y, 512, 12)
+  c.fillStyle = '#151515'
+  for (const cx of [128, 384]) {
+    const cy = 128
+    const R = 46
+    for (let k = 0; k < 3; k++) {
+      const a = -Math.PI / 2 + (k * 2 * Math.PI) / 3
+      c.beginPath()
+      c.arc(cx, cy, R, a - Math.PI / 6, a + Math.PI / 6)
+      c.arc(cx, cy, R * 0.3, a + Math.PI / 6, a - Math.PI / 6, true)
+      c.closePath()
+      c.fill()
+    }
+    c.beginPath()
+    c.arc(cx, cy, R * 0.2, 0, Math.PI * 2)
+    c.fill()
+  }
+  drumSide = new THREE.CanvasTexture(cv)
+  drumSide.colorSpace = THREE.SRGBColorSpace
+  drumSide.anisotropy = 4
+  return drumSide
+}
+
+/** 원자론으로 개발한 우라늄: 방사능 기호가 그려진 노란 드럼통 무더기 */
+function uraniumDrums(g: THREE.Group, y: number) {
+  const side = new THREE.MeshStandardMaterial({ map: drumTexture(), roughness: 0.55, metalness: 0.3 })
+  const cap = mat('#d9ad17', { rough: 0.5, metal: 0.35 })
+  const drum = (x: number, z: number, ry: number, lying = false) => {
+    const o = mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.18, 28), side, x, 0, z)
+    o.material = [side, cap, cap]
+    o.rotation.y = ry
+    if (lying) {
+      o.rotation.set(0, ry, Math.PI / 2)
+      o.position.y = y + 0.065
+    } else o.position.y = y + 0.09
+    g.add(o)
+  }
+  drum(-0.07, -0.02, 0.4)
+  drum(0.07, -0.04, 2.1)
+  drum(0.0, -0.15, 1.2)
+  drum(0.0, 0.1, 0.2, true)
+}
+
 /** 광산 본부(VARCO 모형)와 앞쪽 원석 무더기: 관련 기술을 연구해 개발한 광물 타일에 올린다 */
 export function mineModel(card: TileCard): THREE.Group {
   const g = new THREE.Group()
   g.name = 'mine'
   const y = centerY(card)
   const onTop = y > BASE_H
-  g.add(at(part('mine', onTop ? 0.6 : 0.72), 0.03, y - 0.005, -0.05))
+  if (card.resource === 'uranium') uraniumDrums(g, y)
+  else g.add(at(part('mine', onTop ? 0.6 : 0.72), 0.03, y - 0.005, -0.05))
   const o = ORE_COLOR[card.resource ?? ''] ?? { color: '#888888' }
   const m = mat(o.color, { rough: o.gem ? 0.15 : 0.5, metal: o.metal ?? 0, emissive: o.emissive })
   // 오른쪽 앞에 캐낸 원석 무더기 (어떤 광물인지 알아보게)
