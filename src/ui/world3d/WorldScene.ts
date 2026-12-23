@@ -348,7 +348,8 @@ export class WorldScene {
     if (worker || flag) o.extras.push(unitsModel(s.tile.card, worker ? WORKER_COLOR : undefined, flag))
     // 관련 기술을 연구해 개발한 자원: 석유는 시추 타워, 광물은 광산 등, 생물은 두 마리, 작물은 익은 모습 (원래 자원은 감춘다)
     const tech = developTech(s.tile.card.resource)
-    const dev = tech && t.player.techs.includes(tech) ? developedModel(s.tile.card) : null
+    // 도시 타일은 성이 덮으므로 개발 모형을 그리지 않는다
+    const dev = tech && s.tile.role !== 'city' && t.player.techs.includes(tech) ? developedModel(s.tile.card) : null
     if (dev) o.extras.push(dev)
     showDeveloped(o.group, !!dev)
     const mark = t.mark?.(s.cityId, id) ?? null
