@@ -1,8 +1,9 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 
 /**
- * VARCO 3D로 만든 부품 모형(나무·자원·언덕·산·일꾼 무리·배). 파일은 ./parts/*.glb (tools/models/bake.mjs로 줄인 것).
+ * VARCO 3D로 만든 부품 모형(나무·자원·산·일꾼 무리·배·성·광산). 파일은 ./parts/*.glb (tools/models/bake.mjs로 텍스처를 살린 채 줄인 것).
  * 타일은 이 부품을 코드로 조립한다: 바닥판 + 테두리 나무 + 가운데 자원/언덕/산 + 앞 모서리 일꾼·깃발.
  * 파일은 비동기로 불러오므로 part()는 빈 Group을 바로 돌려주고, 불러온 뒤 그 안에 모형을 채운다.
  */
@@ -11,23 +12,26 @@ export type PartName =
   | 'fir' | 'oak' | 'pine' | 'oval' | 'snow_spruce' | 'snow_pine' | 'jungle' | 'palm'
   | 'horse' | 'cattle' | 'sheep' | 'deer' | 'ivory' | 'furs' | 'whale' | 'fish' | 'crab' | 'pearls'
   | 'wheat' | 'sugar' | 'banana' | 'cocoa' | 'incense'
-  | 'mountain' | 'workers' | 'boat'
+  | 'mountain' | 'workers' | 'boat' | 'castle' | 'mine'
 
 const urls = import.meta.glob('./parts/*.glb', { query: '?url', import: 'default', eager: true }) as Record<string, string>
 
 /** 불러온 원본: 밑면 가운데가 원점, 가장 긴 변이 1 */
 const templates = new Map<PartName, THREE.Object3D>()
 const waiting = new Map<PartName, { holder: THREE.Group; tint?: string }[]>()
-const tintMats = new Map<string, THREE.MeshStandardMaterial>()
 let loading = false
 
-function material(tint = '#ffffff'): THREE.MeshStandardMaterial {
-  let m = tintMats.get(tint)
-  if (!m) {
-    m = new THREE.MeshStandardMaterial({ vertexColors: true, color: tint, roughness: 0.9, metalness: 0, flatShading: true })
-    tintMats.set(tint, m)
+/** 색을 곱한 재질 (같은 원본 재질 + 같은 색이면 하나를 나눠 쓴다) */
+const tinted = new Map<string, THREE.Material>()
+function tintMaterial(m: THREE.Material, tint: string): THREE.Material {
+  const key = m.uuid + tint
+  let t = tinted.get(key)
+  if (!t) {
+    t = m.clone()
+    if (t instanceof THREE.MeshStandardMaterial) t.color.multiply(new THREE.Color(tint))
+    tinted.set(key, t)
   }
-  return m
+  return t
 }
 
 function normalize(root: THREE.Object3D): THREE.Object3D {
@@ -44,6 +48,9 @@ function normalize(root: THREE.Object3D): THREE.Object3D {
   root.traverse((x) => {
     if (x instanceof THREE.Mesh) {
       if (!x.geometry.getAttribute('normal')) x.geometry.computeVertexNormals()
+      const m = x.material as THREE.MeshStandardMaterial
+      m.metalness = 0
+      m.roughness = 0.9
       x.castShadow = true
       x.receiveShadow = true
       x.userData.shared = true // 여러 타일이 같은 도형을 나눠 쓰므로 타일을 치울 때 버리지 않는다
@@ -54,10 +61,9 @@ function normalize(root: THREE.Object3D): THREE.Object3D {
 
 function fill(holder: THREE.Group, t: THREE.Object3D, tint?: string) {
   const c = t.clone(true)
-  const m = material(tint)
   c.traverse((x) => {
     if (x instanceof THREE.Mesh) {
-      x.material = m
+      if (tint) x.material = tintMaterial(x.material as THREE.Material, tint)
       x.userData.shared = true
     }
   })
@@ -68,6 +74,7 @@ function startLoading() {
   if (loading) return
   loading = true
   const loader = new GLTFLoader()
+  loader.setMeshoptDecoder(MeshoptDecoder) // 도형은 meshopt로 압축되어 있다
   for (const [path, url] of Object.entries(urls)) {
     const name = path.replace(/^.*\/(.*)\.glb$/, '$1') as PartName
     loader.load(
