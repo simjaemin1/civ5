@@ -32,6 +32,8 @@ export interface RoomMeta {
   seats: Seat[]
   /** 무승부로 끝나는 라운드 (시험용). 없으면 사람이 하는 게임이므로 끝없이 계속 */
   roundLimit?: number
+  /** 마지막으로 누가 무언가 한 때 (ms). 오래 아무도 안 쓴 방을 치울 때 본다 */
+  lastActive?: number
 }
 
 /** AI가 한 번에 너무 오래 돌지 않게 하는 안전장치 */

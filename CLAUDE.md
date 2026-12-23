@@ -21,6 +21,7 @@
 - `src/engine/ai.ts` — 규칙 검증용 휴리스틱 AI. 튜닝값은 `AI_TUNE`. AI끼리 돌리는 게임만 최대 180라운드(`MAX_ROUNDS`, 시뮬레이션용)에서 무승부로 끝난다. 사람이 하는 게임(핫시트에 사람 자리가 있거나 온라인)은 `roundLimit: null`로 끝없이 계속되며, 화면·도감에서 180라운드를 언급하지 않는다.
 - `src/ui/` — React 핫시트 화면.
 - `src/ui/world3d/` — 3D 지형 시연(시제품, `?lab=world`): three.js로 영토를 그리고 새 지형은 떨어져 붙는다. 엔진 상태만 읽어 그리며, 모형은 `models.ts`의 기본 도형(나중에 직접 만든 glTF 모형으로 교체). 처음 화면에서 따로 불러온다(lazy).
+- `Dockerfile`, `docs/deploy.md` — 서버를 Google Cloud Run(무료 사용량)에 올리는 이미지와 순서. 최대 인스턴스 1(방이 한 프로세스 메모리·임시 폴더에 있으므로). 클라우드에서는 같은 와이파이 주소를 숨긴다(`K_SERVICE` 등). 공개 서버용 방 제한·자동 정리는 `server/hub.ts`(`HubLimits`).
 - `agent.bat` / `agent.sh` → `tools/agent/agent.mjs` — 사용자가 자기 PC에서 API 크레딧으로 Claude(Agent SDK)에게 이 저장소 일을 시키는 도우미. 의존성은 `tools/agent/package.json`에 따로 둔다 (게임 `npm install`과 분리).
 - `src/engine/__tests__/` — 엔진 테스트(Vitest). 비용·수치를 하드코딩한 테스트가 있으니 데이터를 바꾸면 같이 고친다.
 

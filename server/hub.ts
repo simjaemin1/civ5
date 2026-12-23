@@ -19,6 +19,31 @@ interface Ctx {
 }
 
 const ID_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
+
+const HOUR = 3_600_000
+const DAY = 24 * HOUR
+
+/** 누구나 방을 만드는 공개 서버를 위한 제한. 환경 변수로 바꿀 수 있다 */
+export interface HubLimits {
+  /** 서버 전체 방 수 상한 */
+  maxRooms: number
+  /** 한 주소(IP)가 roomWindow 동안 만들 수 있는 방 수 */
+  roomsPerIp: number
+  roomWindow: number
+  /** 아무도 안 쓴 채 이만큼 지나면 치운다: 시작 전 방 / 진행 중인 방 / 끝난 방 */
+  idleLobby: number
+  idlePlaying: number
+  idleOver: number
+}
+
+export const DEFAULT_LIMITS: HubLimits = {
+  maxRooms: 300,
+  roomsPerIp: 10,
+  roomWindow: HOUR,
+  idleLobby: DAY,
+  idlePlaying: 30 * DAY,
+  idleOver: 3 * DAY,
+}
 const newToken = (): string => randomBytes(16).toString('hex')
 
 /** 방들과 연결들을 묶는다. 네트워크는 모르고 `Conn`만 안다 (테스트에서 가짜 연결을 쓴다) */
@@ -27,13 +52,20 @@ export class Hub {
   private ctxs = new Set<Ctx>()
 
   private store: Store
+  readonly limits: HubLimits
+  /** 주소별로 최근에 방을 만든 시각들 */
+  private created = new Map<string, number[]>()
+  /** 지금 시각 (테스트에서 바꾼다) */
+  now: () => number = () => Date.now()
 
-  constructor(store: Store) {
+  constructor(store: Store, limits: Partial<HubLimits> = {}) {
     this.store = store
+    this.limits = { ...DEFAULT_LIMITS, ...limits }
     const archived: string[] = []
     let archiveDir: string | null = null
     for (const { meta, log } of store.loadAll()) {
       try {
+        meta.lastActive ??= this.now() // 기록이 없던 옛 방은 지금부터 센다
         this.rooms.set(meta.id, Room.restore(meta, log))
       } catch (e) {
         // 방은 행동 기록을 처음부터 다시 둬서 복원한다. 그 뒤 규칙이 바뀌었으면 기록이 맞지 않아 이어갈 수 없다
@@ -49,7 +81,8 @@ export class Hub {
 
   // ───── HTTP에 해당하는 부분 ─────
 
-  createRoom(name: string): JoinResult {
+  createRoom(name: string, ip = ''): JoinResult {
+    this.checkCreateLimit(ip)
     let id: string
     do {
       id = Array.from(randomBytes(5), (b) => ID_CHARS[b % ID_CHARS.length]).join('')
@@ -58,8 +91,42 @@ export class Hub {
     const room = new Room({ id, hostToken: token, status: 'lobby', seed: 0, seats: [] })
     const seat = room.addHuman(name, token)
     this.rooms.set(id, room)
-    this.store.saveMeta(room.meta)
+    this.persistMeta(room)
+    if (ip) this.created.get(ip)!.push(this.now())
     return { room: id, token, seat }
+  }
+
+  /** 방을 너무 많이 만들지 못하게 막는다 (공개 서버용) */
+  private checkCreateLimit(ip: string): void {
+    const { maxRooms, roomsPerIp, roomWindow } = this.limits
+    if (this.rooms.size >= maxRooms) this.cleanup()
+    if (this.rooms.size >= maxRooms) throw new ServerError('지금은 서버에 방이 너무 많습니다. 잠시 뒤 다시 해 주세요')
+    if (!ip) return
+    const t = this.now()
+    const recent = (this.created.get(ip) ?? []).filter((x) => t - x < roomWindow)
+    this.created.set(ip, recent)
+    if (recent.length >= roomsPerIp) throw new ServerError('방을 너무 자주 만들었습니다. 잠시 뒤 다시 해 주세요')
+  }
+
+  /**
+   * 오래 아무도 안 쓴 방을 치운다: 시작 전 방은 하루, 끝난 방은 사흘, 진행 중인 방은 30일.
+   * 접속해 있는 사람이 있는 방은 그대로 둔다. 치운 방 수를 돌려준다
+   */
+  cleanup(): number {
+    const t = this.now()
+    let n = 0
+    for (const room of [...this.rooms.values()]) {
+      const idle = t - (room.meta.lastActive ?? t)
+      const limit = room.status === 'lobby' ? this.limits.idleLobby : room.status === 'over' ? this.limits.idleOver : this.limits.idlePlaying
+      if (idle < limit) continue
+      if ([...this.ctxs].some((c) => c.roomId === room.id)) continue
+      this.rooms.delete(room.id)
+      this.store.remove(room.id)
+      n++
+    }
+    // 오래된 방 만들기 기록도 비운다
+    for (const [ip, list] of this.created) if (!list.some((x) => t - x < this.limits.roomWindow)) this.created.delete(ip)
+    return n
   }
 
   joinRoom(id: string, name: string): JoinResult {
@@ -67,7 +134,7 @@ export class Hub {
     if (!room) throw new ServerError('없는 방입니다')
     const token = newToken()
     const seat = room.addHuman(name, token)
-    this.store.saveMeta(room.meta)
+    this.persistMeta(room)
     this.broadcast(room)
     return { room: room.id, token, seat }
   }
@@ -190,6 +257,7 @@ export class Hub {
   }
 
   private persistMeta(room: Room): void {
+    room.meta.lastActive = this.now()
     this.store.saveMeta(room.meta)
   }
 

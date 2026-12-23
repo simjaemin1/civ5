@@ -6,6 +6,7 @@ import { networkInterfaces } from 'node:os'
 import { WebSocketServer } from 'ws'
 import type { WebSocket } from 'ws'
 import { Hub } from './hub'
+import type { HubLimits } from './hub'
 import { ServerError } from './room'
 import type { Store } from './store'
 
@@ -70,20 +71,42 @@ export interface ServerInfo {
   lan: string[]
 }
 
-export function startServer(opts: { port: number; store: Store; staticDir?: string; publicUrl?: () => string | null }): Promise<RunningServer> {
-  const hub = new Hub(opts.store)
+/** 요청한 쪽 주소: 클라우드에서는 앞단 프록시가 X-Forwarded-For에 넣어 준다 */
+function clientIp(req: IncomingMessage): string {
+  const fwd = req.headers['x-forwarded-for']
+  const first = (Array.isArray(fwd) ? fwd[0] : fwd)?.split(',')[0]?.trim()
+  return first || req.socket.remoteAddress || ''
+}
+
+export function startServer(opts: {
+  port: number
+  store: Store
+  staticDir?: string
+  publicUrl?: () => string | null
+  /** 클라우드에서는 같은 와이파이 주소가 의미가 없으므로 보여 주지 않는다 */
+  hideLan?: boolean
+  limits?: Partial<HubLimits>
+}): Promise<RunningServer> {
+  const hub = new Hub(opts.store, opts.limits)
+  // 오래 아무도 안 쓴 방을 한 시간마다 치운다 (켤 때도 한 번)
+  const swept = hub.cleanup()
+  if (swept) console.log(`오래 쓰지 않은 방 ${swept}개를 치웠습니다`)
+  const sweep = setInterval(() => hub.cleanup(), 3_600_000)
+  sweep.unref()
   const server = createServer(async (req, res) => {
     try {
       const url = (req.url ?? '/').split('?')[0]
       if (url === '/api/info' && req.method === 'GET') {
         const addr = server.address()
         const port = typeof addr === 'object' && addr ? addr.port : opts.port
-        return sendJson(res, 200, { publicUrl: opts.publicUrl?.() ?? null, lan: lanAddresses(port) } satisfies ServerInfo)
+        return sendJson(res, 200, { publicUrl: opts.publicUrl?.() ?? null, lan: opts.hideLan ? [] : lanAddresses(port) } satisfies ServerInfo)
       }
+      // 클라우드의 상태 확인용 (살아 있으면 200)
+      if (url === '/api/health' && req.method === 'GET') return sendJson(res, 200, { ok: true, rooms: hub.rooms.size })
       const m = /^\/api\/rooms(?:\/([A-Za-z0-9]+))?(\/join)?$/.exec(url)
       if (!m) return serveStatic(opts.staticDir, req, res)
       const [, id, join_] = m
-      if (req.method === 'POST' && !id) return sendJson(res, 200, hub.createRoom(String((await readJson(req)).name ?? '')))
+      if (req.method === 'POST' && !id) return sendJson(res, 200, hub.createRoom(String((await readJson(req)).name ?? ''), clientIp(req)))
       if (req.method === 'POST' && id && join_) return sendJson(res, 200, hub.joinRoom(id, String((await readJson(req)).name ?? '')))
       if (req.method === 'GET' && id && !join_) return sendJson(res, 200, hub.roomInfo(id))
       sendJson(res, 405, { error: 'method not allowed' })
@@ -110,6 +133,7 @@ export function startServer(opts: { port: number; store: Store; staticDir?: stri
       resolve({
         hub, server, port,
         close: () => new Promise((done) => {
+          clearInterval(sweep)
           for (const c of wss.clients) c.terminate()
           wss.close(() => server.close(() => done()))
         }),
