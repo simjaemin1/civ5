@@ -1,7 +1,10 @@
 import { CityTag } from '../icons'
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
+import { usePrefs } from '../prefsStore'
 import { TECHS, canHammerScience, happiness, researchableTechs, totalWorkers } from '../../engine'
 import { TechCard } from '../cards/TechCard'
+import { TechChip } from '../cards/TechChip'
 import { ICON, josa } from '../format'
 import type { PanelProps } from './types'
 import { ConfirmButton } from '../ConfirmButton'
@@ -10,6 +13,8 @@ import { maxSciencePool } from '../autoSkip'
 
 export function ResearchPanel({ game, player, dispatch }: PanelProps) {
   const turn = player.turn!
+  // 3D 화면: 명령 창 대신 연구할 카드를 화면 가운데에 가로로 늘어놓는다 (사용자 요청)
+  const floating = usePrefs().prefs.view3d
   const canFood = player.techs.includes('writing')
   const canHammer = canHammerScience(player)
   const cities = turn.yields.cities
@@ -69,8 +74,8 @@ export function ResearchPanel({ game, player, dispatch }: PanelProps) {
     ? `${best.cost > pool ? '식량·망치를 과학으로 바꾸면 ' : ''}${josa(best.name, '을', '를')} 연구할 수 있습니다 (과학 ${best.cost}). 쓰지 않은 과학은 사라집니다.`
     : null
 
-  return (
-    <div className="panel">
+  const ui = (
+    <div className={`panel${floating ? ' research-float' : ''}`}>
       <h3>기술 연구 (한 차례에 1개)</h3>
       <p>
         {ICON.science} 과학 {turn.yields.science}
@@ -121,9 +126,11 @@ export function ResearchPanel({ game, player, dispatch }: PanelProps) {
           <button onClick={() => setPending(null)}>닫기</button>
         </div>
       )}
-      <div className="cardgrid">
+      <div className={floating ? 'cardgrid tech-chips' : 'cardgrid'}>
         {techs.map((t) => {
           const reach = maxPool >= t.cost
+          // 3D 화면: 카드 대신 기호·이름·병종·불가사의만 (설명은 마우스를 올리면)
+          if (floating) return <TechChip key={t.id} tech={t} state={pool >= t.cost ? 'available' : reach ? 'reach' : 'off'} onClick={() => pick(t.id, t.cost)} />
           return (
             <TechCard
               key={t.id}
@@ -151,10 +158,11 @@ export function ResearchPanel({ game, player, dispatch }: PanelProps) {
           {' '}(교육학을 연구하면 이 제한이 사라집니다)
         </p>
       )}
-      <Help>카드를 누르면 바로 연구합니다. 흐린 카드는 식량·망치를 모두 바꿔도 과학이 모자랍니다. 과학이 모자라거나 남으면 얼마인지 알려 줍니다. 식량·망치는 위에서 직접 골라 바꿉니다.</Help>
+      <Help>{floating ? '기술을 누르면 바로 연구합니다. 마우스를 올리면 효과가 보입니다. 흐린 기술은' : '카드를 누르면 바로 연구합니다. 흐린 카드는'} 식량·망치를 모두 바꿔도 과학이 모자랍니다. 과학이 모자라거나 남으면 얼마인지 알려 줍니다. 식량·망치는 위에서 직접 골라 바꿉니다.</Help>
       <ConfirmButton className="" hotkey warn={skipWarn} onClick={() => dispatch({ type: 'skipResearch' })}>
         이번 차례는 연구하지 않음
       </ConfirmButton>
     </div>
   )
+  return floating ? createPortal(ui, document.body) : ui
 }

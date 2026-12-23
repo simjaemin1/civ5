@@ -17,6 +17,7 @@ import { usePrefs } from '../ui/prefsStore'
 import { BoardStore, WorldBoardCtx } from '../ui/world3d/boardStore'
 import { WorldBackdrop } from '../ui/world3d/WorldBackdrop'
 import { useGameSounds } from '../ui/sounds'
+import { KeyTechNotice } from '../ui/KeyTechNotice'
 import { BattlePanel } from '../ui/panels/BattlePanel'
 import { ChoicesPanel } from '../ui/panels/ChoicesPanel'
 import { DeclarePanel } from '../ui/panels/DeclarePanel'
@@ -295,6 +296,7 @@ export function OnlineGameScreen({ online, onExit }: Props) {
           )}
         </div>
         <SidePanel game={game} seats={seats} actor={actor} viewer={me.id} onView={(id) => (id === actor && id === me.id && TURN_PHASES.includes(game.phase) ? setPeek(null) : setPeek({ id, self: me.id }))} viewing={peekId} onShowBattle={setReplaySeq} />
+        <KeyTechNotice game={game} viewer={me.id} />
       </div>
       {picked !== null && <HomeButton onHome={() => setPeek(null)} myTurn={mine && !over} />}
       {!world && <LogPanel game={game} />}

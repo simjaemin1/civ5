@@ -1020,7 +1020,9 @@ button.tile.empty.build-cell.target { border-color: var(--accent); color: var(--
 .forecast-row.head { font-size: 12px; }
 .forecast-row.head span { min-width: 22px; display: flex; justify-content: flex-end; }
 .forecast-row.head span:first-child { min-width: 24px; }
-.forecast.floating { position: fixed; left: 8px; bottom: 12px; z-index: 15; }
+/* 3D 화면: 왼쪽 위 명령 창(.main) 바로 오른쪽에 붙어 뜬다 (사용자 요청) */
+.forecast.floating { position: fixed; left: calc(min(480px, 100vw) + 20px); top: 84px; z-index: 15; }
+@media (max-width: 760px) { .forecast.floating { left: 8px; top: auto; bottom: 12px; } }
 @media (max-width: 600px) {
   .forecast.floating { bottom: auto; top: 50%; transform: translateY(-50%); padding: 4px 7px 6px; }
   .forecast.floating .forecast-row { font-size: 16px; }
@@ -1267,3 +1269,89 @@ body.build-full .world-mode .side { margin-left: auto; }
 .scout-worker.live { cursor: grab; animation: scout-wiggle 1.6s ease-in-out infinite; }
 .scout-worker.live:active { cursor: grabbing; }
 @keyframes scout-wiggle { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+/* 3D 화면 기술 연구: 명령 창 대신 화면 가운데에 기술(기호·이름·병종·불가사의)을 가로로 늘어놓는다 (사용자 요청) */
+.research-float {
+  position: fixed;
+  left: 50%;
+  top: calc(50% + 36px);
+  transform: translate(-50%, -50%);
+  z-index: 14;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 120px);
+  overflow: auto;
+  margin: 0;
+  background: color-mix(in srgb, var(--panel) 90%, transparent);
+  border: 2px solid var(--accent);
+  border-radius: 14px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+}
+.research-float h3 { margin-top: 0; }
+.research-float .cardgrid { flex-wrap: nowrap; overflow-x: auto; justify-content: safe center; padding: 6px 4px 12px; }
+.research-float .cardgrid > * { flex: 0 0 auto; }
+@media (max-width: 600px) {
+  .research-float { top: auto; bottom: 8px; transform: translateX(-50%); max-height: 62vh; padding: 8px; }
+}
+.tech-chips { gap: 8px; }
+.tech-chip {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  width: 128px;
+  padding: 8px 6px 7px;
+  color: var(--ink);
+  background: rgba(255, 250, 238, 0.92);
+  border: 2px solid rgba(138, 90, 43, 0.4);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: transform 0.12s, box-shadow 0.12s;
+}
+.tech-chip.available { border-color: #43a047; box-shadow: 0 0 0 2px rgba(67, 160, 71, 0.25); }
+.tech-chip.available:hover { transform: translateY(-4px); box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3); }
+.tech-chip.reach { opacity: 0.85; }
+.tech-chip.off { opacity: 0.45; cursor: not-allowed; }
+.chip-crop { display: inline-block; flex: 0 0 auto; border-radius: 50%; background-repeat: no-repeat; box-shadow: 0 0 0 2px #c9a14a, 0 2px 4px rgba(0, 0, 0, 0.35); }
+.chip-crop.none { display: inline-flex; align-items: center; justify-content: center; background: #e8d9b5; font-weight: 800; }
+.tech-chip-name { font-weight: 800; font-size: 15px; }
+.tech-chip-cost { font-size: 13px; display: inline-flex; align-items: center; gap: 2px; }
+.tech-chip-cost .res-icon { height: 16px; }
+.tech-chip-unlocks { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; width: 100%; margin-top: 2px; padding-top: 4px; border-top: 1px solid rgba(138, 90, 43, 0.25); }
+.tech-chip-unlock { display: flex; align-items: center; gap: 4px; }
+.tech-chip-unlock small { font-size: 12px; font-weight: 700; text-align: left; line-height: 1.15; }
+.tech-chip-unlock.wonder small { color: #b23a1e; }
+.tech-chip-tip {
+  display: none;
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  transform: translateX(-50%);
+  z-index: 5;
+  width: 240px;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px;
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.35;
+  color: #f6ead0;
+  background: rgba(12, 22, 32, 0.94);
+  border: 1px solid rgba(226, 191, 107, 0.6);
+  border-radius: 10px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+.tech-chip:hover .tech-chip-tip, .tech-chip:focus-visible .tech-chip-tip { display: flex; }
+.research-float:has(.tech-chips) { overflow: visible; }
+.research-float .tech-chips { overflow: visible; flex-wrap: wrap; justify-content: center; max-width: min(1400px, calc(100vw - 60px)); }
+/* 중요 기술(문자·인쇄기술) 알림 */
+.key-tech-notices { position: fixed; left: 50%; top: 104px; z-index: 9000; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
+.key-tech-notice { padding: 8px 20px; font-weight: 800; font-size: 17px; color: #fff; background: rgba(20, 16, 12, 0.88); border: 1px solid rgba(226, 191, 107, 0.6); border-radius: 18px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4); animation: key-tech 4.2s ease-out forwards; }
+.key-tech-notice.mine { order: -1; padding: 14px 30px; font-size: 22px; color: #3b2306; background: linear-gradient(180deg, #ffe9a8, #e2b84f); border: 2px solid #a8741c; }
+@keyframes key-tech { 0% { opacity: 0; transform: translateY(-8px) scale(0.96); } 8% { opacity: 1; transform: none; } 85% { opacity: 1; } 100% { opacity: 0; } }
+/* 연구 창: 중요 기술은 설명 글자를 금빛으로 */
+.tech-chip.key { border-color: #d4a52a; background: linear-gradient(180deg, #fff6d6, #f7e3a6); }
+.tech-chip.key .tech-chip-name { color: #8a5300; }
+.tech-chip-key { font-size: 12px; font-weight: 800; color: #8a5300; text-align: center; line-height: 1.2; }
+.tech-chip-tip .key-line { color: #ffd76a; font-weight: 800; }
