@@ -13,6 +13,7 @@ export type PartName =
   | 'horse' | 'cattle' | 'sheep' | 'deer' | 'ivory' | 'furs' | 'whale' | 'fish' | 'crab' | 'pearls'
   | 'wheat' | 'sugar' | 'banana' | 'cocoa' | 'incense'
   | 'mountain' | 'workers' | 'boat' | 'castle' | 'mine' | 'factory' | 'lab' | 'oilrig'
+  | 'kilimanjaro' | 'eldorado' | 'old_faithful' | 'solomon' | 'victoria' | 'reef'
 
 const urls = import.meta.glob('./parts/*.glb', { query: '?url', import: 'default', eager: true }) as Record<string, string>
 

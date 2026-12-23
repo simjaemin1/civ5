@@ -446,6 +446,10 @@ export class WorldScene {
       if (c.name === 'gem') {
         c.rotation.y = time * 1.5
         c.position.y = 0.7 + Math.sin(time * 2 + o.id) * 0.03
+      } else if (c.name === 'geyser') {
+        // 간헐천: 몇 초마다 솟았다 잦아든다
+        const k = Math.max(0, Math.sin(time * 0.9 + o.id))
+        c.scale.set(0.7 + k * 0.3, 0.25 + k * 0.75, 0.7 + k * 0.3)
       } else if (c.name === 'flag') c.rotation.y = Math.sin(time * 3 + o.id) * 0.25
       else if (c.name === 'units') {
         const cloth = c.getObjectByName('cloth')
