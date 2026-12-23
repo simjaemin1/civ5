@@ -393,16 +393,17 @@ export function PlacePanel({ game, player, dispatch, plan: planMode = false }: P
       )}
     </div>
   )
-  return (
-    <div>
-      <div className="panel">
-        <h3>{planMode ? '🗓 다음 차례 미리 준비' : '일꾼 배치'}</h3>
+  // 3D 화면 내 차례: 왼쪽 위 명령 블록을 두지 않는다 (사용자 요청). 배치 확정은 오른쪽 아래 "다음", 정찰 칸·예상 창·일꾼 토큰은 화면에 따로 뜬다
+  const bare = floating && !planMode
+  const body = (
+      <>
+        {!bare && <h3>{planMode ? '🗓 다음 차례 미리 준비' : '일꾼 배치'}</h3>}
         {planMode && (
           <p className="plan-note">
             다른 문명의 차례 동안 다음 차례의 일꾼 배치·정찰·식량→과학을 정해 둡니다. 내 차례가 오면 그대로 이어지고, 그때 다시 바꿀 수 있습니다.
           </p>
         )}
-        <div className="worker-summary">
+        {!bare && <div className="worker-summary">
           <span className={`chip total${total - reserved - used > 0 ? ' warn' : ''}`}>
             전체 일꾼 <b>{total}</b> · 미배치 <b>{Math.max(0, total - reserved - used)}</b>
           </span>
@@ -435,8 +436,8 @@ export function PlacePanel({ game, player, dispatch, plan: planMode = false }: P
           >
             지난 배치로
           </button>
-        </div>
-        <Help>타일을 눌러 일꾼을 올립니다. 도시 타일은 일꾼 없이도 항상 산출합니다.</Help>
+        </div>}
+        {!bare && <Help>타일을 눌러 일꾼을 올립니다. 도시 타일은 일꾼 없이도 항상 산출합니다.</Help>}
         {civ.id === 'sweden' && (
           <p>
             배치 모드:{' '}
@@ -468,8 +469,8 @@ export function PlacePanel({ game, player, dispatch, plan: planMode = false }: P
             ))}
           </div>
         )}
-        {warHint && <p className="war-hint">⚔ {warHint}</p>}
-        <div className="row place-confirm">
+        {warHint && !bare && <p className="war-hint">⚔ {warHint}</p>}
+        {bare ? shownY && <Forecast y={shownY} player={player} skip={preview.ok && preview.skip} corner /> : <div className="row place-confirm">
           {shownY ? <Forecast y={shownY} player={player} skip={preview.ok && preview.skip} /> : <span className="error">{preview.ok ? '' : preview.msg}</span>}
           {planMode ? (
             <button className={`confirm-btn${ready ? ' primary' : ''}`} onClick={() => setReady(!ready)} title="켜 두면 내 차례가 오자마자 정찰·배치 확정까지 하고 기술 연구부터 시작합니다">
@@ -478,8 +479,12 @@ export function PlacePanel({ game, player, dispatch, plan: planMode = false }: P
           ) : <ConfirmButton className="primary confirm-btn" hotkey disabled={!preview.ok} warn={confirmWarn} onClick={() => dispatch({ type: 'placeWorkers', placements })}>
             배치 확정
           </ConfirmButton>}
-        </div>
-      </div>
+        </div>}
+      </>
+  )
+  return (
+    <>
+      {bare ? body : <div className="panel">{body}</div>}
       <Board
         game={game}
         player={player}
@@ -535,6 +540,6 @@ export function PlacePanel({ game, player, dispatch, plan: planMode = false }: P
         </div>
         </Overlay>
       )}
-    </div>
+    </>
   )
 }

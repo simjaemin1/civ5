@@ -1,9 +1,10 @@
 import { CityTag } from '../icons'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { usePrefs } from '../prefsStore'
 import { Board } from '../Board'
 import { Crop } from '../cards/cardCrop'
+import { ChipTip } from '../cards/ChipTip'
 import { unitImage } from '../cards/unitImage'
 import { cardImage } from '../cards/cardImages'
 import { holdLimit, heldCount, MILITARY_CARDS, cardById, cardCost, cardStats, civById, declarationTargets, investableWonders, minHammers, uniqueOf, upgradeTargets } from '../../engine'
@@ -30,7 +31,18 @@ export function ProducePanel({ game, player, dispatch }: PanelProps) {
   const floating = usePrefs().prefs.view3d
   const [openCity, setOpenCity] = useState<number | null>(null)
   const [ask, setAsk] = useState<{ cityId: number; unit?: { defId: string; unique?: string; name: string; cost: number; full: string | null }; wonder?: { id: string; name: string; h: number } } | null>(null)
-  const [cardsOpen, setCardsOpen] = useState(false)
+  // 3D: 생산도 왼쪽 창이 스르륵 나와 그 안에서 고른다 (사용자 요청). 생산을 끝내면 들어간 뒤 넘어간다
+  const [slid, setSlid] = useState(false)
+  const [leaving, setLeaving] = useState(false)
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setSlid(true))
+    return () => cancelAnimationFrame(id)
+  }, [])
+  const leave = (f: () => void) => {
+    if (!floating) return f()
+    setLeaving(true)
+    setTimeout(f, 320)
+  }
 
   const upgrades = player.military
     .map((c) => ({ inst: c, lower: cardById(c.defId), options: upgradeTargets(player, c) }))
@@ -138,21 +150,18 @@ export function ProducePanel({ game, player, dispatch }: PanelProps) {
   const produce3d = () => {
     const cityTile = (cityId: number) => player.cities.find((c) => c.id === cityId)?.tiles.find((t) => t.role === 'city')?.card.id
     const canCity = (cityId: number) => !turn.produced.includes(cityId) && cityCanProduce(game, player, cityId)
-    const city = openCity !== null ? player.cities.find((c) => c.id === openCity) : undefined
+    // 고른 도시가 없으면 아직 생산할 수 있는 첫 도시를 보여 준다 (생산하면 다음 도시로)
+    const shownCity = openCity ?? player.cities.find((c) => canCity(c.id))?.id ?? player.cities[0]?.id ?? null
+    const city = shownCity !== null ? player.cities.find((c) => c.id === shownCity) : undefined
     const h = city ? (turn.yields.cities.find((c) => c.cityId === city.id)?.hammer ?? 0) : 0
     const tip = (lines: (string | false | null | undefined)[]) => (
-      <span className="tech-chip-tip" role="tooltip">
-        {lines.filter(Boolean).map((l, i) => (i === 0 ? <b key={i}>{l}</b> : <span key={i}>· {l}</span>))}
-      </span>
+      <ChipTip>{lines.filter(Boolean).map((l, i) => (i === 0 ? <b key={i}>{l}</b> : <span key={i}>· {l}</span>))}</ChipTip>
     )
     const popup = city && (
-      <div className="panel research-float produce-float">
-        <h3>
-          <CityTag id={city.id} /> {ICON.hammer} 망치 {h} <span className="muted">— 만들 것을 누르세요</span>
-          <button className="produce-close" onClick={() => setOpenCity(null)} aria-label="닫기">
-            ✕
-          </button>
-        </h3>
+      <div className="produce-city">
+        <p className="produce-city-head">
+          <CityTag id={city.id} /> {ICON.hammer} 망치 {h} <span className="muted">{turn.produced.includes(city.id) ? '이번 차례 생산을 마쳤습니다' : '만들 것을 누르세요'}</span>
+        </p>
         <div className="cardgrid tech-chips">
           {investableWonders(game, player, city).map((w) => {
             const min = minHammers(player, w)
@@ -199,7 +208,7 @@ export function ProducePanel({ game, player, dispatch }: PanelProps) {
               )
             })}
         </div>
-        {investableWonders(game, player, city).length === 0 && unitRows(city, h).every((r) => r.block) && <p className="muted">지금 이 도시에서 만들 수 있는 것이 없습니다.</p>}
+        {!turn.produced.includes(city.id) && investableWonders(game, player, city).length === 0 && unitRows(city, h).every((r) => r.block) && <p className="muted">지금 이 도시에서 만들 수 있는 것이 없습니다.</p>}
       </div>
     )
     const amtKey = ask?.wonder ? `${ask.cityId}:${ask.wonder.id}` : ''
@@ -250,50 +259,41 @@ export function ProducePanel({ game, player, dispatch }: PanelProps) {
         </div>
       </div>
     )
-    const bar = (
-      <div className="produce-bar">
+    const side = (
+      <div className={`panel research-float produce-side${slid && !leaving ? ' open' : ''}`}>
+        <h3>생산 (도시마다 1개)</h3>
         {mustPolicy && <p className="enemy-pick">정책을 먼저 정하세요. 정책을 정한 뒤에 생산·투자·승급할 수 있습니다.</p>}
         {threats.length > 0 && <p className="threat-line">⚔ 이번 라운드에 선전포고를 받았습니다 — 정산 때 전투합니다</p>}
-        <div className="row produce-cities">
-          <span className="produce-hint">🏰 성을 눌러 생산할 것을 고르세요</span>
-          {player.cities.map((c) => {
-            const hh = turn.yields.cities.find((y) => y.cityId === c.id)?.hammer ?? 0
-            const done = turn.produced.includes(c.id)
-            return (
-              <button key={c.id} className={openCity === c.id ? 'primary' : ''} disabled={!canCity(c.id)} onClick={() => setOpenCity(openCity === c.id ? null : c.id)} title={done ? '이 도시는 이번 차례에 생산을 마쳤습니다' : '이 도시에서 만들 수 있는 것 보기'}>
-                <CityTag id={c.id} /> {ICON.hammer}
-                {hh} {done ? '✓' : ''}
-              </button>
-            )
-          })}
-          <button className={cardsOpen ? 'primary' : ''} onClick={() => setCardsOpen(!cardsOpen)} title="금으로 승급 · 내 군사 카드">
-            {ICON.gold} {turn.yields.gold} · 승급·내 카드 ({upgrades.length})
-          </button>
-          <ConfirmButton hotkey warn={endWarn} onClick={() => dispatch({ type: 'endProduction' })}>
-            {declarationTargets(game, player).length > 0 ? '생산 끝내기 → ④ 선전포고' : '생산 끝내기 → 차례 끝'}
-          </ConfirmButton>
-        </div>
+        {player.cities.length > 1 && (
+          <div className="row produce-cities">
+            {player.cities.map((c) => {
+              const hh = turn.yields.cities.find((y) => y.cityId === c.id)?.hammer ?? 0
+              const done = turn.produced.includes(c.id)
+              return (
+                <button key={c.id} className={shownCity === c.id ? 'primary' : ''} onClick={() => setOpenCity(c.id)} title={done ? '이 도시는 이번 차례에 생산을 마쳤습니다' : '이 도시에서 만들 수 있는 것 보기 (성을 눌러도 됩니다)'}>
+                  <CityTag id={c.id} /> {ICON.hammer}
+                  {hh} {done ? '✓' : ''}
+                </button>
+              )
+            })}
+          </div>
+        )}
+        {popup}
+        <details className="produce-more">
+          <summary>
+            {ICON.gold} {turn.yields.gold} · 금으로 승급 ({upgrades.length}) · 내 군사 카드 ({player.military.length})
+          </summary>
+          {upgradeBlock}
+          {myCardsBlock}
+        </details>
       </div>
     )
     return (
       <>
-        <Board game={game} player={player} selectable={(cId, tId) => tId === cityTile(cId) && canCity(cId)} onTileClick={(cId) => setOpenCity(canCity(cId) ? cId : null)} selectedTile={openCity !== null ? { cityId: openCity, tileId: cityTile(openCity)! } : null} />
+        <Board game={game} player={player} selectable={(cId, tId) => tId === cityTile(cId) && canCity(cId)} onTileClick={(cId) => setOpenCity(cId)} selectedTile={city ? { cityId: city.id, tileId: cityTile(city.id)! } : null} />
         {createPortal(
           <>
-            {bar}
-            {popup}
-            {cardsOpen && (
-              <div className="panel research-float produce-cards">
-                <h3>
-                  금으로 승급 · 내 군사 카드
-                  <button className="produce-close" onClick={() => setCardsOpen(false)} aria-label="닫기">
-                    ✕
-                  </button>
-                </h3>
-                {upgradeBlock}
-                {myCardsBlock}
-              </div>
-            )}
+            {side}
             {dialog}
           </>,
           document.body,
@@ -304,7 +304,7 @@ export function ProducePanel({ game, player, dispatch }: PanelProps) {
 
 
   // 3D 화면 오른쪽 아래 "다음" 화살표: 생산 끝내기
-  useTurnNext({ label: declarationTargets(game, player).length > 0 ? '생산 끝내기 → 선전포고' : '생산 끝내기', warn: endWarn, run: () => dispatch({ type: 'endProduction' }) })
+  useTurnNext({ label: declarationTargets(game, player).length > 0 ? '생산 끝내기 → 선전포고' : '생산 끝내기', warn: endWarn, run: () => leave(() => dispatch({ type: 'endProduction' })) })
   if (floating) return produce3d()
 
   return (

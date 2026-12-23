@@ -120,7 +120,13 @@ export function WorldView({ game, focusId, store }: { game: GameState; focusId: 
         <CityLabels key={p.id} p={active && active.player.id === p.id ? active.player : p} isActive={!!active && active.player.id === p.id} store={store} overCity={overCity} setOverCity={setOverCity} />
       ))}
       {active && <TileYields p={active.player} placed={active.placed} />}
-      {viewing !== null && <MyGenerals me={active?.player ?? game.players[focusId]} other={game.players[viewing]} />}
+      {(() => {
+        const me = active?.player ?? game.players[focusId]
+        // 내 선전포고 차례: 내 영토에서는 일꾼 무리가 서 있던 자리(수도 옆)에 장군 토큰을 세운다 (사용자 요청)
+        const declaring = !!me && game.phase === 'declare' && game.order[game.turnIdx] === me.id
+        const other = viewing !== null ? game.players[viewing] : declaring ? me : undefined
+        return other && <MyGenerals me={me} other={other} declaring={declaring} />
+      })()}
       <div className="world-civs">
         {players.map((p) => (
           <button key={p.id} className={p.id === focus ? 'primary' : ''} onClick={() => sceneRef.current?.focus(p.id)} title={`${civById(p.civId).name} 영토로 카메라 옮기기`}>
@@ -195,10 +201,12 @@ function CityLabels({ p, isActive, store, overCity, setOverCity }: { p: Player; 
  * 다른 나라 영토를 보러 가면 일꾼 무리 자리(그 나라 수도 옆 빈 칸)에 내 장군 토큰을 세운다.
  * 다른 나라의 일꾼·장군 수는 지도에 띄우지 않는다 (그 나라 정보창에서 본다).
  */
-function MyGenerals({ me, other }: { me: Player | undefined; other: Player | undefined }) {
+function MyGenerals({ me, other, declaring = false }: { me: Player | undefined; other: Player | undefined; declaring?: boolean }) {
   const color = me ? PLAYER_COLORS[me.id % PLAYER_COLORS.length] : '#888'
   const [url, setUrl] = useState<string | null>(null)
-  const show = !!me && !!other && other.id !== me.id && other.cities.length > 0 && me.generals > 0
+  // 선전포고 차례에는 남은 장군(일꾼으로 쓴 장군 제외)을 내 영토에도 세운다
+  const count = me ? (declaring ? me.generals - me.generalWorkers : me.generals) : 0
+  const show = !!me && !!other && (other.id !== me.id || declaring) && other.cities.length > 0 && count > 0
   useEffect(() => {
     if (!show) return
     let live = true
@@ -215,10 +223,10 @@ function MyGenerals({ me, other }: { me: Player | undefined; other: Player | und
     <div className="worker-tray floating">
       <section className="tray-city general-group" ref={(el) => setWorkerAnchor(key, el)}>
         <div className="tray-head" title="내가 가진 위대한 장군 (선전포고에 씁니다)">
-          <Icon name="general" size={18} /> 내 장군 <b>{me.generals}</b>
+          <Icon name="general" size={18} /> 내 장군 <b>{count}</b>
         </div>
         <div className="tray-tokens">
-          {Array.from({ length: me.generals }, (_, i) =>
+          {Array.from({ length: count }, (_, i) =>
             url ? <img key={i} className="worker3d general3d" src={url} width={62} height={62} alt="" draggable={false} /> : <Icon key={i} name="general" size={36} />,
           )}
         </div>

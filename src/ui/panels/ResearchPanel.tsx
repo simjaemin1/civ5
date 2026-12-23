@@ -1,5 +1,5 @@
 import { CityTag } from '../icons'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { usePrefs } from '../prefsStore'
 import { TECHS, canHammerScience, happiness, researchableTechs, totalWorkers } from '../../engine'
@@ -18,6 +18,18 @@ export function ResearchPanel({ game, player, dispatch }: PanelProps) {
   const turn = player.turn!
   // 3D 화면: 명령 창 대신 연구할 카드를 화면 가운데에 가로로 늘어놓는다 (사용자 요청)
   const floating = usePrefs().prefs.view3d
+  // 3D: 왼쪽 연구 창이 스르륵 나오고(예상 창도 그 옆으로 밀려남), 연구를 고르거나 넘기면 들어간 뒤 넘어간다 (사용자 요청)
+  const [open, setOpen] = useState(false)
+  const [leaving, setLeaving] = useState(false)
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setOpen(true))
+    return () => cancelAnimationFrame(id)
+  }, [])
+  const leave = (f: () => void) => {
+    if (!floating) return f()
+    setLeaving(true)
+    setTimeout(f, 320)
+  }
   const canFood = player.techs.includes('writing')
   const canHammer = canHammerScience(player)
   const cities = turn.yields.cities
@@ -60,7 +72,7 @@ export function ResearchPanel({ game, player, dispatch }: PanelProps) {
   const taken = game.roundTechPicks.filter((id) => !player.techs.includes(id) && !player.techs.includes('education')).map((id) => TECHS.find((t) => t.id === id)?.name ?? id)
   const run = (techId: string) => {
     setPending(null)
-    dispatch({ type: 'research', techId, foodByCity: canFood ? foodBy : undefined, hammerByCity: canHammer ? hammerBy : undefined })
+    leave(() => dispatch({ type: 'research', techId, foodByCity: canFood ? foodBy : undefined, hammerByCity: canHammer ? hammerBy : undefined }))
   }
   const conv = canHammer ? '식량·망치' : '식량'
   const pick = (techId: string, cost: number) => {
@@ -84,14 +96,14 @@ export function ResearchPanel({ game, player, dispatch }: PanelProps) {
     : null
 
   // 3D 화면 오른쪽 아래 "다음" 화살표: 이번 차례는 연구하지 않고 넘기기
-  useTurnNext({ label: '연구 안 하고 넘기기', warn: skipWarn, run: () => dispatch({ type: 'skipResearch' }) })
+  useTurnNext({ label: '연구 안 하고 넘기기', warn: skipWarn, run: () => leave(() => dispatch({ type: 'skipResearch' })) })
   // "예상" 창: 식량·망치를 과학으로 바꾸면 그만큼 바로 바뀐다 (늘 지금 정한 대로)
   const fy = convertFood(turn.yields, canFood ? foodBy : {})
   const shown = canHammer && hammerConv
     ? { ...fy, science: fy.science + hammerConv, cities: fy.cities.map((c) => ({ ...c, hammer: c.hammer - (hammerBy[c.cityId] ?? 0) })) }
     : fy
   const ui = (
-    <div className={`panel${floating ? ' research-float' : ''}`}>
+    <div className={`panel${floating ? ` research-float${open && !leaving ? ' open' : ''}` : ''}`}>
       <h3>기술 연구 (한 차례에 1개)</h3>
       <p>
         {ICON.science} 과학 {turn.yields.science}
@@ -175,7 +187,7 @@ export function ResearchPanel({ game, player, dispatch }: PanelProps) {
         </p>
       )}
       <Help>{floating ? '기술을 누르면 바로 연구합니다. 마우스를 올리면 효과가 보입니다. 흐린 기술은' : '카드를 누르면 바로 연구합니다. 흐린 카드는'} 식량·망치를 모두 바꿔도 과학이 모자랍니다. 과학이 모자라거나 남으면 얼마인지 알려 줍니다. 식량·망치는 위에서 직접 골라 바꿉니다.</Help>
-      <ConfirmButton className="" hotkey warn={skipWarn} onClick={() => dispatch({ type: 'skipResearch' })}>
+      <ConfirmButton className="" hotkey warn={skipWarn} onClick={() => leave(() => dispatch({ type: 'skipResearch' }))}>
         이번 차례는 연구하지 않음
       </ConfirmButton>
     </div>
@@ -183,7 +195,7 @@ export function ResearchPanel({ game, player, dispatch }: PanelProps) {
   return (
     <>
       {floating ? createPortal(ui, document.body) : ui}
-      <Forecast y={shown} player={player} skip={!!turn.skipFoodSettle} />
+      <Forecast y={shown} player={player} skip={!!turn.skipFoodSettle} corner={floating} pushed={floating && open && !leaving} />
     </>
   )
 }
