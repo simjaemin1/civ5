@@ -1419,3 +1419,7 @@ body.build-full .world-mode .side { margin-left: auto; }
 /* 3D 화면: 왼쪽 위 명령 블록에 보일 것이 없으면 아예 그리지 않는다 (사용자 요청) */
 .world-mode .main:not(:has(*)) { display: none; }
 .city3d-emblem { width: 24px; height: 24px; border-radius: 50%; vertical-align: middle; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25); }
+.fc-fate { margin-left: 3px; font-size: 12px; font-weight: 800; white-space: nowrap; }
+.fc-fate.grow { color: #2e7d32; }
+.fc-fate.keep { color: #8a6d3b; }
+.fc-fate.famine { color: #c62828; }
