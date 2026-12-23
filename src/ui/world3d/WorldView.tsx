@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { WONDERS, civById, ctxOf, tileYield } from '../../engine'
-import { RESOURCE_ICON, resourceTip } from '../resourceIcons'
+import { RESOURCE_ICON, RESOURCE_IMG, fillResourceTip } from '../resourceIcons'
 import type { GameState, Player } from '../../engine'
 import { usePrefs } from '../prefsStore'
 import { CityTag } from '../icons'
@@ -41,6 +41,10 @@ export function WorldView({ game, focusId, store }: { game: GameState; focusId: 
     w.onTileClick = (cityId, tileId, playerId) => {
       const a = latest.current
       if (a && a.player.id === playerId) a.onTileClick?.(cityId, tileId)
+    }
+    w.onWorkerMove = (playerId, fromTile, toCityId, toTile) => {
+      const a = latest.current
+      if (a && a.player.id === playerId) a.onWorkerMove?.(fromTile, toCityId, toTile)
     }
     sceneRef.current = w
     // 일꾼 토큰을 지도 위 타일에 끌어 놓을 수 있게 한다
@@ -245,12 +249,10 @@ function TileYields({ p, placed }: { p: Player; placed?: Set<number> }) {
               {res && (
                 // 마우스를 올리거나 (폰) 누르면 기술 연구로 늘어나는 산출을 보여 준다
                 <span className="ty ty-res" onClick={(e) => e.currentTarget.classList.toggle('open')}>
-                  {RESOURCE_ICON[res] ?? '◆'}
-                  <span className="res-tip">
-                    {resourceTip(res, p.techs).map((l, i) => (
-                      <span key={i}>{l}</span>
-                    ))}
-                  </span>
+                  {RESOURCE_IMG[res] ? <img className="res-glyph" src={RESOURCE_IMG[res]} alt="" /> : (RESOURCE_ICON[res] ?? '◆')}
+                  <span className="res-tip" ref={(el) => {
+                    if (el) fillResourceTip(el, res, p.techs)
+                  }} />
                 </span>
               )}
               {wonder && (

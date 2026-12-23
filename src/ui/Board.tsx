@@ -15,6 +15,8 @@ export interface BoardProps {
   placed?: Set<number>
   generalPlaced?: Set<number>
   onTileClick?: (cityId: number, tileId: number) => void
+  /** 3D 지도에서 타일에 올린 일꾼 모형을 끌어 다른 타일로 옮길 때 */
+  onWorkerMove?: (fromTile: number, toCityId: number, toTile: number) => void
   isDisabled?: (cityId: number, tileId: number) => boolean
   /** 있으면 이 함수가 true인 타일만 누를 수 있다 (도시 타일 포함). 선전포고 목표 고르기용 */
   selectable?: (cityId: number, tileId: number) => boolean
