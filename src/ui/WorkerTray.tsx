@@ -141,15 +141,11 @@ export function WorkerTray({ player, yields, place }: Props) {
             // 3D 지도: 이 도시 타일 옆 빈 칸에 일꾼 무리로 선다 (장면이 매 프레임 자리를 옮긴다)
             ref={floating ? (el) => setWorkerAnchor(`${player.id}:${c.id}`, el) : undefined}
           >
-            {floating && c.id === player.cities[0].id && (
-              <div className="tray-top">
-                {pop}
-                {busy}
-              </div>
-            )}
+            {/* 행복(인구 상한) 칩은 뺐다 (사용자 요청). 선전포고에 묶인 일꾼만 위에 */}
+            {floating && c.id === player.cities[0].id && busy && <div className="tray-top">{busy}</div>}
             <div className="tray-head">
               <CityTag id={c.id} />
-              <span className={`tray-food g-${g.state}`} title="이번 차례 식량 (연구에 쓰면 줄어듭니다)">
+              <span className={`tray-food g-${g.state}`} title={`이번 차례 식량 (연구에 쓰면 줄어듭니다) · 식량 ${g.growAt} 이상이면 일꾼 +1 (행복 한도까지)`}>
                 <Res name="food" />
                 <b>{food}</b>
                 <span className="tray-state">
@@ -157,19 +153,13 @@ export function WorkerTray({ player, yields, place }: Props) {
                 </span>
               </span>
             </div>
-            {!skip && (
+            {!skip && c.workers > 0 && (
               <div className="tray-rule">
-                <span className={`pill up${g.state === 'grow' || g.state === 'capped' ? ' now' : ''}`} title={`식량 ${g.growAt} 이상이면 일꾼 +1 (행복 한도까지)`}>
-                  <Res name="food" />
-                  {g.growAt}+ = ▲성장
-                </span>
-                {/* 기근 조건: 성장 조건 바로 아래에 작게, 주석처럼 */}
-                {c.workers > 0 && (
-                  <small className={`rule-note${g.state === 'famine' ? ' now' : ''}`} title={liberty ? '자유 정책: 식량이 모자라도 일꾼을 잃지 않습니다' : `식량 ${g.famineBelow} 미만이면 일꾼 −1`}>
-                    ※ <Res name="food" />
-                    {liberty ? '부족해도 유지 (자유)' : `${g.famineBelow - 1}↓ = ▼기근`}
-                  </small>
-                )}
+                {/* 성장 조건은 위 식량 칩과 겹쳐 뺐다 (사용자 요청, 조건은 칩에 마우스를 올리면 보임). 기근 조건만 작게 주석처럼 */}
+                <small className={`rule-note${g.state === 'famine' ? ' now' : ''}`} title={liberty ? '자유 정책: 식량이 모자라도 일꾼을 잃지 않습니다' : `식량 ${g.famineBelow} 미만이면 일꾼 −1`}>
+                  ※ <Res name="food" />
+                  {liberty ? '부족해도 유지 (자유)' : `${g.famineBelow - 1}↓ = ▼기근`}
+                </small>
               </div>
             )}
             <div className={`tray-tokens${bad === c.id ? ' bad' : ''}`}>
