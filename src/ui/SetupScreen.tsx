@@ -15,10 +15,12 @@ interface Props {
   onLab?: () => void
   /** 타일 뽑기 랩 */
   onTileLab?: () => void
+  /** 3D 지형 시연 */
+  onWorldLab?: () => void
 }
 
 /** 시작 화면: 문명과 사람/AI를 고른다 (2~6명) */
-export function SetupScreen({ onStart, onResume, onOnline, onLab, onTileLab }: Props) {
+export function SetupScreen({ onStart, onResume, onOnline, onLab, onTileLab, onWorldLab }: Props) {
   const [seats, setSeats] = useState<Seat[]>([
     { civId: 'korea', ai: false },
     { civId: 'russia', ai: true },
@@ -48,6 +50,11 @@ export function SetupScreen({ onStart, onResume, onOnline, onLab, onTileLab }: P
       {onTileLab && (
         <p>
           <button onClick={onTileLab}>🃏 타일 뽑기 랩 (4장 뽑고 고른 만큼 다시 뽑기)</button>
+        </p>
+      )}
+      {onWorldLab && (
+        <p>
+          <button onClick={onWorldLab}>🗺 3D 지형 시연 (시제품: 지형이 떨어져 붙는 3D 영토)</button>
         </p>
       )}
       <div className="scroll">

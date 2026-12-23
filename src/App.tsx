@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Suspense, lazy, useState } from 'react'
 import { createGame } from './engine'
 import type { GameState } from './engine'
 import { GameScreen } from './ui/GameScreen'
@@ -7,6 +7,9 @@ import type { Seat } from './ui/SetupScreen'
 import { OnlineApp } from './online/OnlineApp'
 import { BattleLab } from './ui/lab/BattleLab'
 import { TileLab } from './ui/lab/TileLab'
+
+// 3D 화면은 three.js가 커서 필요할 때만 불러온다
+const WorldLab = lazy(() => import('./ui/world3d/WorldLab').then((m) => ({ default: m.WorldLab })))
 
 const SAVE_KEY = 'civ5-save-v1'
 
@@ -26,10 +29,12 @@ function loadSave(): { game: GameState; seats: Seat[] } | null {
 export default function App() {
   const [run, setRun] = useState<{ game: GameState; seats: Seat[]; id: number } | null>(null)
   const [online, setOnline] = useState<string | null>(() => new URLSearchParams(location.search).get('room'))
-  // ?lab = 모의 전투 랩, ?lab=tile = 타일 뽑기 랩
-  const [lab, setLab] = useState<'battle' | 'tile' | null>(() => {
+  // ?lab = 모의 전투 랩, ?lab=tile = 타일 뽑기 랩, ?lab=world = 3D 지형 시연
+  const [lab, setLab] = useState<'battle' | 'tile' | 'world' | null>(() => {
     const q = new URLSearchParams(location.search)
-    return q.has('lab') ? (q.get('lab') === 'tile' ? 'tile' : 'battle') : null
+    if (!q.has('lab')) return null
+    const v = q.get('lab')
+    return v === 'tile' || v === 'world' ? v : 'battle'
   })
   const saved = loadSave()
   const leaveLab = () => {
@@ -38,6 +43,12 @@ export default function App() {
   }
   if (lab === 'battle') return <BattleLab onBack={leaveLab} />
   if (lab === 'tile') return <TileLab onBack={leaveLab} />
+  if (lab === 'world')
+    return (
+      <Suspense fallback={<p className="muted" style={{ padding: 16 }}>3D 화면 불러오는 중…</p>}>
+        <WorldLab onBack={leaveLab} />
+      </Suspense>
+    )
   if (online !== null) return <OnlineApp initialRoom={online} onBack={() => { history.replaceState(null, '', '/'); setOnline(null) }} />
   return run ? (
     <GameScreen key={run.id} initial={run.game} seats={run.seats} onExit={() => setRun(null)} />
@@ -48,6 +59,7 @@ export default function App() {
       onOnline={() => setOnline('')}
       onLab={() => setLab('battle')}
       onTileLab={() => setLab('tile')}
+      onWorldLab={() => setLab('world')}
     />
   )
 }
