@@ -54,12 +54,12 @@ function mesh(geo: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0)
 
 
 /** 지형별 바닥 그림 (VARCO로 그린 이어 붙는 텍스처) */
-type Ground = 'plains' | 'forest' | 'jungle' | 'desert' | 'tundra' | 'snow' | 'marsh' | 'sea' | 'mountain' | 'hill' | 'dirt'
+type Ground = 'plains' | 'forest' | 'jungle' | 'desert' | 'tundra' | 'snow' | 'marsh' | 'sea' | 'mountain' | 'hill' | 'dirt' | 'lake' | 'oasis'
 const GROUND: Record<Terrain, Ground> = {
   평지: 'plains',
   정글: 'jungle',
-  호수: 'plains',
-  오아시스: 'desert',
+  호수: 'lake', // 풀 물가에 둘러싸인 호수 그림 한 장 (VARCO)
+  오아시스: 'oasis', // 모래 위 풀로 둘러싼 작은 샘 그림 (야자는 모형)
   숲: 'forest',
   언덕: 'hill',
   사막: 'desert',
@@ -130,10 +130,27 @@ function palm(g: THREE.Group, x: number, z: number, s: number) {
   g.add(t)
 }
 
-function pond(g: THREE.Group, r: number, x = 0, z = 0) {
-  const o = mesh(new THREE.CylinderGeometry(r, r, 0.02, 28), groundMat('sea'), x, BASE_H + 0.005, z)
-  o.castShadow = false
-  g.add(o)
+/** 갈대 덤불: 가늘고 긴 잎 여러 장이 비스듬히 뻗고, 몇 개는 끝에 갈색 이삭 */
+function reeds(g: THREE.Group, x: number, z: number, s: number, r: () => number) {
+  const leaf = mat('#8a9a3c', { rough: 0.8 })
+  const dry = mat('#b49a4a', { rough: 0.8 })
+  const head = mat('#6b4a2a', { rough: 0.9 })
+  for (let i = 0; i < 9; i++) {
+    const h = (0.07 + r() * 0.06) * s
+    const a = r() * Math.PI * 2
+    const tilt = 0.15 + r() * 0.35
+    const blade = mesh(new THREE.ConeGeometry(0.0045 * s, h, 3), i % 3 ? leaf : dry, 0, 0, 0)
+    const holder = new THREE.Group()
+    holder.position.set(x + Math.cos(a) * 0.012 * s, BASE_H, z + Math.sin(a) * 0.012 * s)
+    holder.rotation.set(Math.sin(a) * tilt, 0, -Math.cos(a) * tilt)
+    blade.position.y = h / 2
+    holder.add(blade)
+    if (i % 4 === 0) {
+      const cat = mesh(new THREE.CylinderGeometry(0.004 * s, 0.004 * s, 0.022 * s, 5), head, 0, h + 0.008 * s, 0)
+      holder.add(cat)
+    }
+    g.add(holder)
+  }
 }
 
 /** 지형 하나의 장식을 타일 위에 얹는다 (여러 지형이 적힌 카드는 장식을 섞는다) */
@@ -155,17 +172,23 @@ function decorate(g: THREE.Group, t: Terrain, r: () => number, share: number, fr
       }
       break
     case '호수':
-      pond(g, 0.34)
-      break
+      break // 바닥 그림(물가 풀 + 호수)으로 그린다
     case '오아시스':
-      pond(g, 0.18, 0.05, 0.05)
-      palm(g, -0.2, -0.15, 1)
-      palm(g, 0.25, -0.2, 0.8)
+      // 샘은 바닥 그림에 있다 (뒤쪽 오른편). 야자는 샘가에
+      palm(g, -0.08, -0.3, 1)
+      palm(g, 0.36, -0.04, 0.85)
+      palm(g, 0.3, -0.38, 0.75)
+      break
+    case '습지':
+      // 바닥 그림(풀 덤불 사이 물웅덩이) 위에 갈대 덤불 몇 개를 세워 평지와 확실히 다르게
+      for (let i = 0; i < n(5); i++) {
+        const p = spot(r, 0.1)
+        reeds(g, p.x, p.z, 1.5 + r() * 0.6, r)
+      }
       break
     case '평지':
     case '사막':
     case '툰드라':
-    case '습지':
     case '해안':
       break // 바닥 그림으로 충분하다 (해안은 바닥판 전체가 바다, 해안선 없이)
   }
@@ -507,7 +530,6 @@ export function developTech(res: string | undefined): string | undefined {
 /** 덜 익은 작물 (개발 전): 색을 곱하는 빛깔과 크기 */
 const UNRIPE: Record<string, { tint: string; scale: number }> = {
   wheat: { tint: '#9ccf5a', scale: 0.9 }, // 푸른 밀 → 연구하면 누렇게 익는다
-  sugar: { tint: '#d6f0a8', scale: 0.8 }, // 어린 사탕수수
   incense: { tint: '#cfe8a8', scale: 0.82 }, // 어린 유향 덤불
 }
 /** 개발하면 한 마리에서 두 마리가 되는 생물 */
@@ -570,6 +592,24 @@ export function showDeveloped(tile: THREE.Object3D, developed: boolean) {
   if (fruit) fruit.visible = developed
 }
 
+/** 하얀 설탕을 수북이 담은 나무 양동이 (테 두 줄) */
+function sugarBucket(x: number, y: number, z: number, k: number): THREE.Group {
+  const b = new THREE.Group()
+  b.position.set(x, y, z)
+  b.scale.setScalar(k)
+  const h = 0.085
+  b.add(mesh(new THREE.CylinderGeometry(0.06, 0.05, h, 16), mat('#8a5a32', { rough: 0.85 }), 0, h / 2, 0))
+  for (const t of [0.2, 0.78]) {
+    const band = mesh(new THREE.TorusGeometry(0.05 + t * 0.01, 0.005, 6, 20), mat('#4a4a4a', { rough: 0.5, metal: 0.6 }), 0, h * t, 0)
+    band.rotation.x = Math.PI / 2
+    b.add(band)
+  }
+  const top = mesh(new THREE.SphereGeometry(0.058, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat('#fbfbf7', { rough: 0.7, emissive: '#2a2a28' }), 0, h - 0.004, 0)
+  top.scale.y = 0.55
+  b.add(top)
+  return b
+}
+
 /** 관련 기술을 연구해 보너스를 받는 생물·작물의 개발 뒤 모습. 자원 자리(가운데)만 대신한다 */
 function grownModel(card: TileCard): THREE.Group | null {
   const res = card.resource ?? ''
@@ -620,6 +660,8 @@ function grownModel(card: TileCard): THREE.Group | null {
   } else {
     // 작물: 익은 모습 (본래 빛깔과 크기)
     g.add(at(part(p[0], p[1] * k), 0, y, 0))
+    // 설탕: 사탕수수 옆에 하얀 설탕을 담은 나무 양동이 (사용자 요청)
+    if (res === 'sugar') g.add(sugarBucket(0.2, y, 0.17, k))
   }
   return g
 }

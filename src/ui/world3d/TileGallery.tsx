@@ -42,7 +42,7 @@ function items(): Item[] {
     { card: card(n + 19, ['평지'], 'wheat'), label: '밀 + 농업 연구 뒤 = 누렇게 익음 (전엔 푸른 밀)', dev: true },
     { card: card(n + 20, ['정글'], 'banana'), label: '바나나 + 농업 연구 뒤 = 나무마다 주렁주렁', dev: true },
     { card: card(n + 21, ['정글'], 'cocoa'), label: '코코아 + 달력 연구 뒤 = 나무마다 주렁주렁', dev: true },
-    { card: card(n + 22, ['평지'], 'sugar'), label: '설탕 + 달력 연구 뒤 = 다 자란 사탕수수', dev: true },
+    { card: card(n + 22, ['평지'], 'sugar'), label: '설탕 + 달력 연구 뒤 = 사탕수수 옆 설탕 양동이', dev: true },
     { card: card(n + 23, ['사막'], 'incense'), label: '향 + 달력 연구 뒤 = 다 자란 유향 덤불', dev: true },
     { card: card(n + 14, ['평지'], 'salt'), label: '소금 + 채광 연구 뒤 = 광산 본부', dev: true },
     { card: card(n + 12, ['언덕'], 'coal'), label: '석탄 + 산업화 연구 뒤 = 공장', dev: true },
