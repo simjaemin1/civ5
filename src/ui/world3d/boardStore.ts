@@ -53,6 +53,6 @@ export const WorldBoardCtx = createContext<BoardStore | null>(null)
 export function boardHint(p: BoardProps): string | null {
   if (p.onCityDrop) return '🗺 지도의 도시 이름표에서 "여기에 붙이기"를 누르세요'
   if (p.onTileClick && p.selectable) return '🗺 지도에서 금색 테두리 타일을 눌러 고르세요'
-  if (p.onTileClick) return '✋ 아래 일꾼 모형을 지도의 타일로 끌어 올리세요 (타일을 눌러도 올리고 내립니다)'
+  if (p.onTileClick) return '✋ 지도 구석의 일꾼 모형을 타일로 끌어 올리세요 (타일을 눌러도 올리고 내립니다)'
   return null
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { civById } from '../../engine'
+import { civById, ctxOf, tileYield } from '../../engine'
 import type { GameState, Player } from '../../engine'
 import { usePrefs } from '../prefsStore'
 import { CityTag } from '../icons'
@@ -9,7 +9,9 @@ import type { TileSpot } from './layout'
 import { PLAYER_COLORS } from './models'
 import type { Territory, TileMark } from './WorldScene'
 import { WorldScene } from './WorldScene'
-import { addTileFinder } from '../workerDrag'
+import { addTileFinder, setWorkerAnchor } from '../workerDrag'
+import { generalTokenImage } from './workerToken'
+import { Icon, Res } from '../icons'
 
 /** 이미 화면에 그린 적 있는 타일 (게임·문명별): 처음 보는 타일만 떨어뜨린다 */
 const seenTiles = new Map<string, Set<number>>()
@@ -23,6 +25,8 @@ export function WorldView({ game, focusId, store }: { game: GameState; focusId: 
   const sceneRef = useRef<WorldScene | null>(null)
   const [hover, setHover] = useState<TileSpot | null>(null)
   const [overCity, setOverCity] = useState<string | null>(null)
+  // 카메라가 보고 있는 문명 (다른 나라 영토를 보러 가면 그 나라 수도 옆에 내 장군 토큰을 세운다)
+  const [viewing, setViewing] = useState<number | null>(null)
   const { prefs } = usePrefs()
   useSyncExternalStore(store.subscribe, store.getVersion)
   const active = store.active()
@@ -32,6 +36,7 @@ export function WorldView({ game, focusId, store }: { game: GameState; focusId: 
   useEffect(() => {
     const w = new WorldScene(host.current!)
     w.onHover = setHover
+    w.onView = setViewing
     w.onTileClick = (cityId, tileId, playerId) => {
       const a = latest.current
       if (a && a.player.id === playerId) a.onTileClick?.(cityId, tileId)
@@ -92,6 +97,8 @@ export function WorldView({ game, focusId, store }: { game: GameState; focusId: 
     }
     w.cityLabels.clear()
     for (const el of host.current!.querySelectorAll<HTMLElement>('.city3d-label')) w.cityLabels.set(el.dataset.city!, el)
+    w.tileLabels.clear()
+    for (const el of host.current!.querySelectorAll<HTMLElement>('.tile-yield')) w.tileLabels.set(el.dataset.tile!, el)
   })
 
   const hoverPlayer = hover ? game.players[hover.playerId] : null
@@ -106,6 +113,8 @@ export function WorldView({ game, focusId, store }: { game: GameState; focusId: 
       {players.map((p) => (
         <CityLabels key={p.id} p={active && active.player.id === p.id ? active.player : p} isActive={!!active && active.player.id === p.id} store={store} overCity={overCity} setOverCity={setOverCity} />
       ))}
+      {active && <TileYields p={active.player} placed={active.placed} />}
+      {viewing !== null && <MyGenerals me={active?.player ?? game.players[focusId]} other={game.players[viewing]} />}
       <div className="world-civs">
         {players.map((p) => (
           <button key={p.id} className={p.id === focus ? 'primary' : ''} onClick={() => sceneRef.current?.focus(p.id)} title={`${civById(p.civId).name} 영토로 카메라 옮기기`}>
@@ -154,8 +163,14 @@ function CityLabels({ p, isActive, store, overCity, setOverCity }: { p: Player; 
                 : undefined
             }
           >
-            <b>{civById(p.civId).name}</b> <CityTag id={city.id} /> 일꾼 {city.workers}
-            {isActive && <small className={unplaced > 0 ? 'unplaced' : ''}> (미배치 {unplaced})</small>}
+            {/* 다른 나라의 일꾼·장군 수는 지도에 띄우지 않는다 (그 나라 정보창에서 본다) */}
+            <b>{civById(p.civId).name}</b> <CityTag id={city.id} />
+            {isActive && (
+              <>
+                {' '}일꾼 {city.workers}
+                <small className={unplaced > 0 ? 'unplaced' : ''}> (미배치 {unplaced})</small>
+              </>
+            )}
             {cityNote && <small className="city-note"> {cityNote(city)}</small>}
             {onCityDrop && (
               <button className="primary" onClick={() => onCityDrop(city.id)}>
@@ -165,6 +180,75 @@ function CityLabels({ p, isActive, store, overCity, setOverCity }: { p: Player; 
           </div>
         )
       })}
+    </>
+  )
+}
+
+/**
+ * 다른 나라 영토를 보러 가면 일꾼 무리 자리(그 나라 수도 옆 빈 칸)에 내 장군 토큰을 세운다.
+ * 다른 나라의 일꾼·장군 수는 지도에 띄우지 않는다 (그 나라 정보창에서 본다).
+ */
+function MyGenerals({ me, other }: { me: Player | undefined; other: Player | undefined }) {
+  const color = me ? PLAYER_COLORS[me.id % PLAYER_COLORS.length] : '#888'
+  const [url, setUrl] = useState<string | null>(null)
+  const show = !!me && !!other && other.id !== me.id && other.cities.length > 0 && me.generals > 0
+  useEffect(() => {
+    if (!show) return
+    let live = true
+    generalTokenImage(color)
+      .then((u) => live && setUrl(u))
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [show, color])
+  if (!show) return null
+  const key = `${other.id}:${other.cities[0].id}`
+  return (
+    <div className="worker-tray floating">
+      <section className="tray-city general-group" ref={(el) => setWorkerAnchor(key, el)}>
+        <div className="tray-head" title="내가 가진 위대한 장군 (선전포고에 씁니다)">
+          <Icon name="general" size={18} /> 내 장군 <b>{me.generals}</b>
+        </div>
+        <div className="tray-tokens">
+          {Array.from({ length: me.generals }, (_, i) =>
+            url ? <img key={i} className="worker3d general3d" src={url} width={62} height={62} alt="" draggable={false} /> : <Icon key={i} name="general" size={36} />,
+          )}
+        </div>
+      </section>
+    </div>
+  )
+}
+
+const YIELD_ORDER = ['food', 'hammer', 'gold', 'science'] as const
+
+/**
+ * 타일별 산출 배지: 내 영토 타일마다 그 타일 산출(식량·망치·금·과학)을 타일 위에 크게 띄운다.
+ * 일꾼이 올라간 타일(그리고 늘 산출하는 도시 타일)은 밝게, 빈 타일은 흐리게.
+ */
+function TileYields({ p, placed }: { p: Player; placed?: Set<number> }) {
+  const ctx = ctxOf(p)
+  return (
+    <>
+      {p.cities.flatMap((city) =>
+        city.tiles.map((t) => {
+          const y = tileYield(t.card, ctx)
+          const worked = t.role === 'city' || (placed ? placed.has(t.card.id) : t.occupiedBy === undefined && city.placed.includes(t.card.id))
+          const lost = t.occupiedBy !== undefined && t.occupiedBy !== p.id
+          const parts = YIELD_ORDER.filter((k) => y[k] > 0)
+          if (!parts.length) return null
+          return (
+            <div key={t.card.id} data-tile={`${p.id}:${t.card.id}`} className={`tile-yield${worked && !lost ? ' worked' : ''}`}>
+              {parts.map((k) => (
+                <span key={k} className={`ty ty-${k}`}>
+                  <Res name={k} />
+                  <b>{y[k]}</b>
+                </span>
+              ))}
+            </div>
+          )
+        }),
+      )}
     </>
   )
 }

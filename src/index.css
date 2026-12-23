@@ -958,31 +958,130 @@ button.tile.empty.build-cell.target { border-color: var(--accent); color: var(--
   .tray-city, .tray-pop, .tray-busy { flex: none; }
   .tray-hint { display: none; }
 }
-/* 3D 지도 화면: 토큰 모음이 지도 위 화면 아래 가운데에 뜬다 */
-.worker-tray.floating {
+/* 3D 지도 화면: 막대 없이 도시마다 일꾼 모형을 그 도시 타일 옆 빈 칸에 한데 모아 세운다 (WorldScene.placeWorkers가 자리를 옮김). 인구·성장·기근 표시는 그 위에 */
+.worker-tray.floating { display: contents; }
+.worker-tray.floating .tray-city {
   position: fixed;
-  left: 50%;
-  bottom: 10px;
-  transform: translateX(-50%);
+  left: 0;
+  top: 0;
   z-index: 20;
-  margin: 0;
-  max-width: calc(100vw - 20px);
-  width: max-content;
+  visibility: hidden;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  background: none;
+  border: 0;
+  pointer-events: none;
+  will-change: transform;
 }
-@media (max-width: 600px) {
-  .worker-tray.floating { left: 0; right: 0; bottom: 0; transform: none; width: auto; max-width: none; }
-  .world-mode { padding-bottom: 150px; }
+.worker-tray.floating .tray-city > * { pointer-events: auto; }
+.worker-tray.floating .tray-top { display: flex; gap: 4px; }
+.worker-tray.floating .tray-pop,
+.worker-tray.floating .tray-head,
+.worker-tray.floating .tray-rule,
+.worker-tray.floating .tray-busy {
+  color: #f6ead0;
+  background: rgba(14, 24, 34, 0.84);
+  border-radius: 14px;
+  padding: 2px 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
 }
-/* 일꾼 토큰 = 육상 일꾼 3D 모형 그림 (동그란 아이콘 대신) */
-.token:has(.worker3d) { width: 52px; height: 54px; border: 0; border-radius: 8px; background: none; box-shadow: none; }
-.token .worker3d { width: 52px; height: 52px; border-radius: 0; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.55)); }
-.token.free:not(:disabled):has(.worker3d) { box-shadow: none; background: radial-gradient(circle at 50% 70%, rgba(251, 231, 173, 0.28), transparent 70%); }
-.token-ghost:has(.worker3d) { width: 72px; height: 72px; margin: -40px 0 0 -36px; border: 0; background: none; box-shadow: none; }
-.token-ghost .worker3d { width: 72px; height: 72px; border-radius: 0; filter: drop-shadow(0 10px 8px rgba(0, 0, 0, 0.5)); }
+.worker-tray.floating .tray-pop { font-size: 14px; }
+.worker-tray.floating .tray-rule { padding: 3px 5px; }
+.worker-tray.floating .tray-tokens { justify-content: center; flex-wrap: nowrap; gap: 0; }
+.worker-tray.floating .token:has(.worker3d) { width: 62px; height: 64px; margin: 0 -8px; }
+.worker-tray.floating .token .worker3d { width: 62px; height: 62px; filter: drop-shadow(0 6px 5px rgba(0, 0, 0, 0.45)); }
+.worker-tray.floating .token.free:not(:disabled):has(.worker3d) { background: radial-gradient(ellipse at 50% 82%, rgba(255, 240, 180, 0.5), transparent 62%); }
+.worker-tray.floating .tray-bad { padding: 1px 6px; background: rgba(14, 24, 34, 0.84); border-radius: 8px; }
 /* 휴대폰 3D 지도에서 일꾼 배치: 옆 패널을 접고 배치 패널을 줄여 지도 타일이 보이게 한다 (토큰을 끌어 놓을 자리) */
 @media (max-width: 600px) {
   .world-mode.placing .side { display: none; }
   .world-mode.placing .main { max-height: 30vh; }
-  .worker-tray.floating { gap: 6px; padding: 6px 8px; }
-  .worker-tray.floating .tray-pop { padding: 2px 8px; font-size: 14px; }
 }
+.worker-tray.floating .general3d { width: 62px; height: 62px; margin: 0 -10px; filter: drop-shadow(0 6px 5px rgba(0, 0, 0, 0.45)); }
+
+/* ───────── "예상" 창: 식량 → 망치 → 금 → 과학을 세로로 ───────── */
+.forecast {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 10px 8px;
+  background: var(--panel);
+  border: 1px solid rgba(138, 90, 43, 0.35);
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  min-width: 64px;
+}
+.forecast-title { font-weight: 800; font-size: 13px; text-align: center; color: #8a5a2b; letter-spacing: 2px; border-bottom: 1px solid rgba(138, 90, 43, 0.25); padding-bottom: 3px; }
+.forecast-row { display: flex; align-items: center; gap: 8px; font-size: 20px; }
+.forecast-row .res-icon { height: 24px; }
+.forecast-row b { min-width: 22px; text-align: right; font-variant-numeric: tabular-nums; }
+.forecast-row b.wide { flex: 1; }
+.forecast-row.head { font-size: 12px; }
+.forecast-row.head span { min-width: 22px; display: flex; justify-content: flex-end; }
+.forecast-row.head span:first-child { min-width: 24px; }
+.forecast.floating { position: fixed; left: 8px; bottom: 12px; z-index: 15; }
+@media (max-width: 600px) {
+  .forecast.floating { bottom: auto; top: 50%; transform: translateY(-50%); padding: 4px 7px 6px; }
+  .forecast.floating .forecast-row { font-size: 16px; }
+  .forecast.floating .forecast-row .res-icon { height: 20px; }
+}
+
+/* ───────── 정찰 칸: 일꾼 토큰을 끌어 놓는 자리 ───────── */
+.scout-slot {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 150px;
+  min-height: 92px;
+  padding: 8px;
+  text-align: center;
+  color: #f6ead0;
+  background: rgba(14, 24, 34, 0.82);
+  border: 3px dashed #e2bf6b;
+  border-radius: 14px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  transition: transform 0.12s, background 0.12s;
+}
+.scout-slot-title { font-size: 26px; font-weight: 900; letter-spacing: 1px; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.5); }
+.scout-slot small { font-size: 12px; line-height: 1.3; opacity: 0.9; }
+.scout-slot.off { border-color: rgba(255, 255, 255, 0.25); opacity: 0.7; }
+.scout-slot.drop-hover { background: rgba(67, 160, 71, 0.85); transform: scale(1.06); border-style: solid; }
+.scout-slot.floating { position: fixed; top: 96px; right: 356px; z-index: 15; }
+@media (max-width: 1100px) { .scout-slot.floating { right: 12px; } }
+@media (max-width: 600px) {
+  .scout-slot.floating { top: auto; bottom: 8px; left: 8px; right: auto; width: 110px; min-height: 70px; }
+  .scout-slot-title { font-size: 20px; }
+  .forecast.floating { top: auto; bottom: 90px; transform: none; }
+}
+
+/* ───────── 3D 지도 타일별 산출 배지 (타일 위에 떠서 카메라를 본다) ───────── */
+.tile-yield {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  gap: 3px;
+  padding: 3px 5px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(40, 34, 26, 0.72), rgba(20, 16, 12, 0.72));
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35), 0 6px 12px rgba(0, 0, 0, 0.3);
+  pointer-events: none;
+  transform-origin: 50% 100%;
+  will-change: transform;
+  opacity: 0.55;
+  filter: saturate(0.6);
+}
+.tile-yield.worked { opacity: 1; filter: none; background: linear-gradient(180deg, rgba(60, 46, 24, 0.9), rgba(30, 22, 10, 0.9)); outline: 2px solid rgba(255, 214, 120, 0.85); }
+.tile-yield .ty { display: inline-flex; align-items: center; gap: 1px; }
+.tile-yield .ty .res-icon { height: 24px; filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.6)); }
+.tile-yield .ty b { font-size: 20px; font-weight: 900; color: #fff; text-shadow: 0 2px 0 #000, 0 0 3px #000; line-height: 1; }
+@media (max-width: 600px) {
+  .world-mode.placing .main { max-height: 24vh; }
+  .world-mode.placing .world-hint { display: none; }
+  .forecast.floating { bottom: 128px; }
+}
+@media (max-width: 600px) { .world-mode.placing .world-hover { display: none; } }

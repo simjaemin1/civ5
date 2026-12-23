@@ -1,10 +1,14 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { Declaration, Player } from '../../engine'
-import { playerSpots, spotsCenter, worldSpots } from './layout'
+import { CELL, playerSpots, spotsCenter, worldSpots } from './layout'
+import { workerAnchors } from '../workerDrag'
 import type { TileSpot } from './layout'
 import { PLAYER_COLORS, cityModel, developTech, developedModel, dimModel, frameModel, showDeveloped, terrainModel, unitsModel, WORKER_COLOR } from './models'
 import { thud } from './thud'
+
+/** 도시 타일 옆 빈 칸 후보 (앞쪽 대각선부터) */
+const BESIDE: [number, number][] = [[1, 1], [-1, 1], [1, -1], [-1, -1], [2, 0], [-2, 0], [0, 2], [0, -2], [2, 1], [-2, 1], [2, -1], [-2, -1], [1, 2], [-1, 2], [1, -2], [-1, -2]]
 
 const DROP_FROM = 7
 const GRAVITY = 32
@@ -89,10 +93,15 @@ export class WorldScene {
   sound = true
   /** 마우스가 올라간 타일 (화면에 이름을 띄울 때 쓴다) */
   onHover: ((spot: TileSpot | null) => void) | null = null
+  /** 카메라가 보고 있는 문명이 바뀌면 (카메라 가운데에 가장 가까운 섬) */
+  onView: ((playerId: number) => void) | null = null
+  private viewing: number | undefined
   /** 누를 수 있는 타일을 눌렀을 때 */
   onTileClick: ((cityId: number, tileId: number, playerId: number) => void) | null = null
   /** 도시마다 따라다니는 HTML 이름표 ("문명 id:도시 id" → 요소). 매 프레임 도시 위로 옮긴다 */
   readonly cityLabels = new Map<string, HTMLElement>()
+  /** 타일별 산출 배지 (키 = "문명id:타일id"): 타일 위에 떠서 늘 카메라를 본다 */
+  readonly tileLabels = new Map<string, HTMLElement>()
 
   constructor(host: HTMLElement) {
     this.host = host
@@ -382,6 +391,7 @@ export class WorldScene {
       }
     }
     this.controls.update()
+    this.watchView()
     // 화면 흔들림: 카메라를 잠깐 흔들었다가 되돌린다
     let off: THREE.Vector3 | null = null
     if (this.shake > 0) {
@@ -462,8 +472,83 @@ export class WorldScene {
     }
   }
 
+  /** 카메라 가운데에 가장 가까운 문명의 섬을 알린다 */
+  private watchView() {
+    if (!this.onView || this.centers.size < 2) return
+    const t = this.controls.target
+    let best: number | undefined
+    let bd = Infinity
+    for (const [id, c] of this.centers) {
+      const d = (c.x - t.x) ** 2 + (c.z - t.z) ** 2
+      if (d < bd) {
+        bd = d
+        best = id
+      }
+    }
+    if (best !== undefined && best !== this.viewing) {
+      this.viewing = best
+      this.onView(best)
+    }
+  }
+
+  /** 도시 타일 옆의 빈 칸 (일꾼 무리를 세울 자리). 대각선 이웃부터, 없으면 더 멀리 */
+  private besideCity(s: TileSpot): { x: number; z: number } {
+    const taken = (x: number, z: number) => this.spots.some((o) => Math.abs(o.x - x) < 0.2 && Math.abs(o.z - z) < 0.2)
+    for (const [dx, dz] of BESIDE) {
+      const x = s.x + dx * CELL
+      const z = s.z + dz * CELL
+      if (!taken(x, z)) return { x, z }
+    }
+    return { x: s.x + 1.5 * CELL, z: s.z + 1.5 * CELL }
+  }
+
+  /** 일꾼 무리(토큰)를 그 도시 타일 옆 빈 칸 위로 옮긴다 */
+  private placeWorkers() {
+    const anchors = workerAnchors()
+    if (!anchors.size) return
+    const v = new THREE.Vector3()
+    const r = this.renderer.domElement.getBoundingClientRect()
+    for (const [key, el] of anchors) {
+      const s = this.spots.find((x) => `${x.playerId}:${x.cityId}` === key && x.tile.role === 'city')
+      if (!s) continue // 이 장면에 없는 도시 (다른 장면이 옮긴다)
+      const at = this.besideCity(s)
+      v.set(at.x, 0.3, at.z + CELL * 0.22)
+      v.project(this.camera)
+      const off = v.z > 1 || Math.abs(v.x) > 1.2 || Math.abs(v.y) > 1.2
+      el.style.visibility = off ? 'hidden' : 'visible'
+      // 화면 밖으로 삐져나가지 않게 가로 위치를 화면 안으로 당긴다
+      const half = el.offsetWidth / 2 + 4
+      const x = Math.min(Math.max(r.left + ((v.x + 1) / 2) * r.width, half), window.innerWidth - half)
+      el.style.transform = `translate(${x}px, ${r.top + ((1 - v.y) / 2) * r.height}px) translate(-50%, -100%)`
+    }
+  }
+
+  /** 타일별 산출 배지를 타일 위 화면 좌표로 옮긴다 (가까이 볼수록 크게) */
+  private placeYields() {
+    if (!this.tileLabels.size) return
+    const v = new THREE.Vector3()
+    const w = this.host.clientWidth
+    const h = this.host.clientHeight
+    const cam = this.camera.position
+    for (const [key, el] of this.tileLabels) {
+      const s = this.spots.find((x) => `${x.playerId}:${x.tile.card.id}` === key)
+      if (!s) {
+        el.style.display = 'none'
+        continue
+      }
+      v.set(s.x, 0.62, s.z - CELL * 0.18)
+      const dist = v.distanceTo(cam)
+      v.project(this.camera)
+      el.style.display = v.z > 1 ? 'none' : ''
+      const k = Math.max(0.55, Math.min(1.6, 7 / dist))
+      el.style.transform = `translate(${((v.x + 1) / 2) * w}px, ${((1 - v.y) / 2) * h}px) translate(-50%, -100%) scale(${k.toFixed(3)})`
+    }
+  }
+
   /** 도시 이름표를 도시 위 화면 좌표로 옮긴다 */
   private placeLabels() {
+    this.placeWorkers()
+    this.placeYields()
     if (!this.cityLabels.size) return
     const v = new THREE.Vector3()
     const w = this.host.clientWidth

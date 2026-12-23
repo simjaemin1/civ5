@@ -45,3 +45,19 @@ export function hoverTile(t: TileTarget | null) {
   for (const el of document.querySelectorAll('.drop-hover')) el.classList.remove('drop-hover')
   if (t) document.querySelector(`[data-drop-tile][data-tile="${t.tileId}"]`)?.classList.add('drop-hover')
 }
+
+/**
+ * 3D 지도에 모아 세울 도시별 일꾼 무리 (키 = "문명id:도시id").
+ * 3D 장면이 매 프레임 이 요소들을 그 도시 타일 옆 빈 칸의 화면 위치로 옮긴다.
+ */
+const anchors = new Map<string, HTMLElement>()
+
+export function setWorkerAnchor(key: string, el: HTMLElement | null) {
+  if (el) anchors.set(key, el)
+  else anchors.delete(key)
+}
+
+export const workerAnchors = (): ReadonlyMap<string, HTMLElement> => anchors
+
+// 개발 서버: Playwright가 화면 좌표의 타일을 물어 끌기를 시험한다
+if (import.meta.env.DEV) (window as unknown as { __tileAt: typeof tileAt }).__tileAt = tileAt
