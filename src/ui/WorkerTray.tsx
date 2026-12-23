@@ -73,6 +73,8 @@ const GROWTH_TEXT: Record<Growth['state'], string> = { grow: '성장', capped: '
 export function WorkerTray({ player, yields, place }: Props) {
   const [drag, setDrag] = useState<{ cityId: number; x: number; y: number; pointerId: number } | null>(null)
   const [bad, setBad] = useState<number | null>(null)
+  // 정찰 칸에 일꾼을 놓으면 한 번 더 묻는다 (그 일꾼은 이번 차례 일하지 못한다)
+  const [askScout, setAskScout] = useState<number | null>(null)
   const badTimer = useRef(0)
   // 3D 지도 화면: 토큰 모음을 지도 위 화면 아래쪽에 띄운다 (패널 밖, 지도 타일로 바로 끌어 놓게)
   const floating = usePrefs().prefs.view3d
@@ -103,7 +105,7 @@ export function WorkerTray({ player, yields, place }: Props) {
     if (sc) {
       hoverTile(null)
       setDrag(null)
-      place?.scout?.(drag.cityId)
+      if (place?.scout) setAskScout(drag.cityId)
       return
     }
     const t = tileAt(e.clientX, e.clientY)
@@ -228,6 +230,33 @@ export function WorkerTray({ player, yields, place }: Props) {
       })}
       {!floating && busy}
       {place && !floating && <small className="tray-hint">✋ 토큰을 끌어 타일에 올리기 · 올린 토큰을 누르면 내리기</small>}
+      {askScout !== null &&
+        createPortal(
+          <div className="scout-ask-back" onPointerDown={(e) => e.target === e.currentTarget && setAskScout(null)}>
+            <div className="scout-ask" role="alertdialog" aria-label="정찰 확인">
+              <p>
+                🔭 <b>정찰에 쓴 일꾼은 이번 차례 일하지 못합니다.</b>
+                <br />
+                그래도 계속하시겠습니까?
+              </p>
+              <div className="row">
+                <button
+                  className="primary"
+                  autoFocus
+                  onClick={() => {
+                    const c = askScout
+                    setAskScout(null)
+                    place?.scout?.(c)
+                  }}
+                >
+                  계속
+                </button>
+                <button onClick={() => setAskScout(null)}>취소</button>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
       {drag &&
         createPortal(
           <div className="token-ghost" style={{ left: drag.x, top: drag.y }}>

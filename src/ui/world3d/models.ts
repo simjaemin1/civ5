@@ -109,8 +109,8 @@ function base(ground: Ground): THREE.Mesh {
   return o
 }
 
-/** 앞 모서리(보는 사람 쪽 왼쪽 앞): 일꾼 무리·깃발 자리 */
-export const FRONT = { x: -0.27, z: 0.27 }
+/** 앞 오른쪽 모서리(화면 오른쪽 아래, 사용자 요청): 일꾼 무리·깃발 자리 */
+export const FRONT = { x: 0.27, z: 0.27 }
 
 type Free = (x: number, z: number) => boolean
 
