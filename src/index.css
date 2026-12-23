@@ -1246,3 +1246,7 @@ body.build-full .world-mode .side { margin-left: auto; }
 .tile-yield.hot, .build3d .build-yield.hot { opacity: 1; filter: none; background: linear-gradient(180deg, rgba(40, 34, 26, 0.85), rgba(20, 16, 12, 0.85)); }
 /* 지도에서 끌고 있는 일꾼 */
 .worker-ghost { position: fixed; left: 0; top: 0; z-index: 90; width: 64px; height: 64px; pointer-events: none; filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.5)); }
+/* 자원 설명창은 내용 길이만큼 넓힌다 (좁은 자원 칩 폭에 눌려 기호가 찌그러지지 않게) */
+.res-tip { width: max-content; max-width: none; }
+.res-tip .res-icon, .res-tip .res-glyph { flex: 0 0 auto; width: auto; height: 18px; object-fit: contain; }
+.res-tip-line > * { flex: 0 0 auto; }
