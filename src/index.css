@@ -1415,3 +1415,6 @@ body.build-full .world-mode .side { margin-left: auto; }
   .produce-bar { max-width: calc(100vw - 16px); bottom: 56px; padding: 6px 8px; }
   .produce-hint { display: none; }
 }
+/* 3D 화면: 왼쪽 위 명령 블록에 보일 것이 없으면 아예 그리지 않는다 (사용자 요청) */
+.world-mode .main:not(:has(*)) { display: none; }
+.top .undo { white-space: nowrap; }

@@ -226,6 +226,11 @@ export function OnlineGameScreen({ online, onExit }: Props) {
               {yields.gold}
             </span>
           )}
+          {world && inTurn && !over && (
+            <button className="undo" disabled={undo.phases.length === 0} onClick={() => undoTurn(1)} title="이번 차례의 마지막 행동을 되돌립니다">
+              ↶ 되돌리기{undo.phases.length > 0 ? ` (${undo.phases.length})` : ''}
+            </button>
+          )}
           <InfoTabs game={game} viewer={me.id} />
           <details className="settings">
             <summary>⚙ 설정</summary>
@@ -272,7 +277,8 @@ export function OnlineGameScreen({ online, onExit }: Props) {
       {me.turn?.skipFoodSettle && mine && <div className="notice">📜 이번 차례는 식량 정산을 하지 않습니다 (전통/체제). 일꾼 수는 그대로입니다.</div>}
       <div className="game-body">
         <div className="main">
-          {inTurn ? (
+          {/* 3D 화면에서는 단계 막대를 두지 않는다 (사용자 요청). 되돌리기는 위 막대의 ↶ 버튼 */}
+          {world ? null : inTurn ? (
             <TurnSteps game={game} phases={undo.phases} locked={undo.locked} onUndo={() => undoTurn(1)} onJump={(i) => undoTurn(undo.phases.length - i)} />
           ) : (
             !over && TURN_PHASES.includes(game.phase) && <TurnSteps game={game} phases={[]} who={actorName} />

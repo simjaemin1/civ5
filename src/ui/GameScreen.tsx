@@ -309,6 +309,11 @@ export function GameScreen({ initial, seats, onExit }: Props) {
               {yields.gold}
             </span>
           )}
+          {world && key && !over && (
+            <button className="undo" disabled={turnHistory.length === 0} onClick={undoInTurn} title={lockedInTurn ? '이번 차례의 마지막 행동을 되돌립니다 (PC: 우클릭). 무작위 결과를 본 행동 전으로는 되돌릴 수 없습니다' : '이번 차례의 마지막 행동을 되돌립니다 (PC: 우클릭)'}>
+              ↶ 되돌리기{turnHistory.length > 0 ? ` (${turnHistory.length})` : ''}
+            </button>
+          )}
           <InfoTabs game={game} viewer={player.id} />
           {world && (
             <button onClick={() => setMapOnly((v) => !v)} title="패널을 접고 3D 지도만 봅니다">
@@ -355,7 +360,8 @@ export function GameScreen({ initial, seats, onExit }: Props) {
       {skipsFood && !actorSeat.ai && <div className="notice">📜 이번 차례는 식량 정산을 하지 않습니다 (전통/체제). 일꾼 수는 그대로입니다.</div>}
       <div className="game-body">
         <div className="main">
-          {key && !over ? (
+          {/* 3D 화면에서는 단계 막대를 두지 않는다 (사용자 요청: 명령 블록 없애기). 되돌리기는 위 막대의 ↶ 버튼·우클릭 */}
+          {world ? null : key && !over ? (
             <TurnSteps game={game} phases={turnHistory.map((h) => h.phase)} locked={lockedInTurn} onJump={jumpInTurn} onUndo={undoInTurn} />
           ) : (
             !over && !curtain && TURN_PHASES.includes(game.phase) && <TurnSteps game={game} phases={[]} who={civById(player.civId).name} />
