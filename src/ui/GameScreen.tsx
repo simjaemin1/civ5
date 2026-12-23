@@ -61,6 +61,8 @@ export function GameScreen({ initial, seats, onExit }: Props) {
   // 되돌릴 수 없는 지점: 무작위 결과를 보여 준 행동 직전 상태들 (이 상태와 그 이전으로는 차례 안 되돌리기 불가)
   // 차례 순서에서 고른 문명의 시점 (지금 사람이 바뀌면 풀린다)
   const [peek, setPeek] = useState<{ id: number; self: number } | null>(null)
+  // AI 차례 동안 사람 한 명이 다음 차례를 미리 준비하는 창 (일꾼 배치·정찰 예약·식량→과학)
+  const [planOn, setPlanOn] = useState(false)
   const [locked, setLocked] = useState<ReadonlySet<GameState>>(() => new Set())
   const [error, setError] = useState('')
   const [revealed, setRevealed] = useState('')
@@ -195,6 +197,10 @@ export function GameScreen({ initial, seats, onExit }: Props) {
   // AI 내정 차례에는 따로 고르지 않아도 그 AI의 시점 화면을 본다
   const peekId = picked ?? (actorSeat.ai && !over && TURN_PHASES.includes(game.phase) ? actor : null)
   const skipsFood = !!player.turn?.skipFoodSettle
+  // 사람 한 명 + AI: AI 차례 동안 다음 차례를 미리 준비할 수 있다
+  const planner = humans === 1 && lastHuman >= 0 ? game.players[lastHuman] : null
+  const canPlan = !!planner && actorSeat.ai && !over && TURN_PHASES.includes(game.phase) && planner.cities.length > 0 && !planner.eliminated
+  const planning = planOn && canPlan
 
   let main: React.ReactNode
   if (over) {
@@ -268,8 +274,8 @@ export function GameScreen({ initial, seats, onExit }: Props) {
 
   return (
     <WorldBoardCtx.Provider value={world ? worldStore : null}>
-    <div className={`game${world ? ' world-mode' : ''}${world && mapOnly ? ' map-only' : ''}${world && game.phase === 'place' && !actorSeat.ai && !curtain && !over ? ' placing' : ''}`}>
-      {world && <WorldBackdrop game={game} focusId={peekId ?? player.id} store={worldStore} />}
+    <div className={`game${world ? ' world-mode' : ''}${world && mapOnly ? ' map-only' : ''}${world && ((game.phase === 'place' && !actorSeat.ai && !curtain && !over) || planning) ? ' placing' : ''}`}>
+      {world && <WorldBackdrop game={game} focusId={planning ? planner!.id : (peekId ?? player.id)} store={worldStore} />}
       {pendingReport && (
         <BattleReportModal
           key={pendingReport.seq}
@@ -362,7 +368,17 @@ export function GameScreen({ initial, seats, onExit }: Props) {
           ) : (
             !over && !curtain && TURN_PHASES.includes(game.phase) && <TurnSteps game={game} phases={[]} who={civById(player.civId).name} />
           )}
-          {peekId !== null ? (
+          {canPlan && !planning && (
+            <button className="plan-open" onClick={() => setPlanOn(true)} title="AI 차례 동안 다음 차례의 일꾼 배치·정찰·식량→과학을 정해 둡니다">
+              🗓 다음 차례 미리 준비
+            </button>
+          )}
+          {planning ? (
+            <>
+              <button className="plan-open" onClick={() => setPlanOn(false)}>✕ 미리 준비 닫기 (다른 문명 보기)</button>
+              <PlacePanel key={`plan-${planner!.id}`} game={game} player={planner!} dispatch={dispatch} plan />
+            </>
+          ) : peekId !== null ? (
             <CivPeek game={game} id={peekId} actor={actor} me={player.id} onNext={() => (actor === player.id || !TURN_PHASES.includes(game.phase) ? setPeek(null) : setPeek({ id: actor, self: player.id }))} />
           ) : (
             <>

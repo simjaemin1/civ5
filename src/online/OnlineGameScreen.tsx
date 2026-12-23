@@ -86,6 +86,8 @@ export function OnlineGameScreen({ online, onExit }: Props) {
   // 차례 순서에서 고른 문명의 시점 (내 문명이 바뀌면 풀린다)
   const [peek, setPeek] = useState<{ id: number; self: number } | null>(null)
   const [follow, setFollow] = useState<number | null>(null)
+  // 남의 차례에 내 다음 차례를 미리 준비하는 창 (일꾼 배치·정찰 예약·식량→과학)
+  const [planOn, setPlanOn] = useState(false)
   const actorName = game ? civById(game.players[actorOf(game)].civId).name : ''
   useTurnTitle(!game ? '접속 중' : over ? '게임 종료' : mine ? '▶ 내 차례' : `${actorName} 차례 기다리는 중`)
   useEnterHotkey()
@@ -191,13 +193,15 @@ export function OnlineGameScreen({ online, onExit }: Props) {
   if (me.pendingCardDiscard?.length && game.phase !== 'battle' && game.phase !== 'over') main = <CardDiscardPanel game={game} player={me} dispatch={dispatch} />
 
   const placingTile = !!me.pendingTiles?.length
+  const canPlan = !mine && !over && TURN_PHASES.includes(game.phase) && me.cities.length > 0 && !me.eliminated
+  const planning = planOn && canPlan
   const showBoard = !over && mine && !placingTile && game.phase !== 'setup' && game.phase !== 'place' && game.phase !== 'battle'
   const inTurn = mine && !over && turnKey(game) !== null
 
   return (
     <WorldBoardCtx.Provider value={world ? worldStore : null}>
-    <div className={`game${world ? ' world-mode' : ''}${world && mapOnly ? ' map-only' : ''}`}>
-      {world && <WorldBackdrop game={game} focusId={peekId ?? me.id} store={worldStore} />}
+    <div className={`game${world ? ' world-mode' : ''}${world && mapOnly ? ' map-only' : ''}${world && planning ? ' placing' : ''}`}>
+      {world && <WorldBackdrop game={game} focusId={planning ? me.id : (peekId ?? me.id)} store={worldStore} />}
       {pendingReport && <BattleReportModal key={pendingReport.seq} game={game} report={pendingReport} viewerId={game.viewer} lossSound={pendingReport.attackerId === game.viewer || pendingReport.defenderId === game.viewer} onClose={() => { setSeenBattle((n) => Math.max(n, pendingReport.seq)); setReplaySeq(null) }} />}
       <header className="top">
         <div>
@@ -279,7 +283,17 @@ export function OnlineGameScreen({ online, onExit }: Props) {
           ) : (
             !over && TURN_PHASES.includes(game.phase) && <TurnSteps game={game} phases={[]} who={actorName} />
           )}
-          {peekId !== null ? (
+          {canPlan && !planning && (
+            <button className="plan-open" onClick={() => setPlanOn(true)} title="다른 문명의 차례 동안 다음 차례의 일꾼 배치·정찰·식량→과학을 정해 둡니다">
+              🗓 다음 차례 미리 준비
+            </button>
+          )}
+          {planning ? (
+            <>
+              <button className="plan-open" onClick={() => setPlanOn(false)}>✕ 미리 준비 닫기 (다른 문명 보기)</button>
+              <PlacePanel key={`plan-${me.id}`} game={game} player={me} dispatch={dispatch} plan />
+            </>
+          ) : peekId !== null ? (
             <CivPeek game={game} id={peekId} actor={actor} me={me.id} follow={picked === null} onNext={picked === null ? followNext : () => (actor === me.id || !TURN_PHASES.includes(game.phase) ? setPeek(null) : setPeek({ id: actor, self: me.id }))} />
           ) : (
             <>

@@ -1418,8 +1418,14 @@ body.build-full .world-mode .side { margin-left: auto; }
 }
 /* 3D 화면: 왼쪽 위 명령 블록에 보일 것이 없으면 아예 그리지 않는다 (사용자 요청) */
 .world-mode .main:not(:has(*)) { display: none; }
+.world-mode .main:not(:has(*)) + .side { margin-left: auto; }
 .city3d-emblem { width: 24px; height: 24px; border-radius: 50%; vertical-align: middle; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25); }
 .fc-fate { margin-left: 3px; font-size: 12px; font-weight: 800; white-space: nowrap; }
 .fc-fate.grow { color: #2e7d32; }
 .fc-fate.keep { color: #8a6d3b; }
 .fc-fate.famine { color: #c62828; }
+/* 남의 차례에 다음 차례 미리 준비 */
+.plan-open { display: block; margin: 0 0 8px; font-weight: 700; }
+.plan-note { margin: 4px 0 8px; color: #6b4f1d; font-size: 13px; }
+.plan-food { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; }
+.plan-food label { display: flex; align-items: center; gap: 6px; }
