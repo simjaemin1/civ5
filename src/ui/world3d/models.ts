@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { RESOURCES, type TileCard, type Terrain } from '../../engine'
-import { part, type PartName } from './parts'
+import { clipPart, part, type PartName } from './parts'
 
 /**
  * 지형 타일·도시·일꾼의 3D 모형. 타일은 부품을 조립해 만든다:
@@ -838,18 +838,35 @@ const WONDER_PART: Record<string, [PartName, number, number, Ground]> = {
   old_faithful: ['old_faithful', 1, 0.995, 'desert'],
   king_solomons_mines: ['solomon', 0.929, 1, 'desert'],
   lake_victoria: ['victoria', 0.972, 1, 'sea'],
-  great_barrier_reef: ['reef', 0.998, 1, 'desert'],
+  great_barrier_reef: ['reef', 0.998, 1, 'sea'],
 }
 
-/** 자연경관 타일: 디오라마를 바닥판 위에 얹는다 (자기 흙 옆면은 바닥판 속에 묻는다. 올드 페이스풀은 간헐천 물기둥도) */
+/** 디오라마를 타일보다 이만큼 크게 늘린다 (튀어나온 나무·산호 때문에 판이 조금 작다). 타일 밖으로 넘친 부분은 잘라 낸다 */
+const WONDER_OVER = 1.08
+
+/** 자연경관 타일: 디오라마를 바닥판 위에 얹는다 (자기 흙 옆면은 바닥판 속에 묻는다. 올드 페이스풀은 간헐천 물기둥, 대보초는 바닷물도) */
 function wonderModel(g: THREE.Group, card: TileCard) {
   const w = WONDER_PART[card.wonder ?? '']
   if (!w) return
+  const sx = (TILE * WONDER_OVER) / w[1]
+  const sz = (TILE * WONDER_OVER) / w[2]
+  clipPart(w[0], TILE / 2 / sx, TILE / 2 / sz) // 타일 경계에서 반듯하게 자른다
   const o = at(part(w[0], TILE), 0, BASE_H - 0.035, 0)
-  o.scale.set((TILE * 1.06) / w[1], TILE, (TILE * 1.06) / w[2]) // 튀어나온 나무·산호 때문에 판이 조금 작다
+  o.scale.set(sx, TILE, sz)
   o.name = 'wonder'
   g.add(o)
   if (card.wonder === 'old_faithful') geyser(g, GEYSER_AT.x, BASE_H + GEYSER_AT.y, GEYSER_AT.z)
+  if (card.wonder === 'great_barrier_reef') {
+    // 산호 아래 모래판은 다른 해안 타일과 같은 바닷물 밑에 잠긴다
+    const water = new THREE.Mesh(
+      new THREE.PlaneGeometry(TILE, TILE),
+      new THREE.MeshStandardMaterial({ map: texture('sea'), transparent: true, opacity: 0.82, roughness: 0.35, depthWrite: false }),
+    )
+    water.rotation.x = -Math.PI / 2
+    water.position.y = BASE_H + 0.035
+    water.receiveShadow = true
+    g.add(water)
+  }
 }
 
 /** 올드 페이스풀 모형에서 분출구 자리 (모형을 보고 맞춘다) */

@@ -71,6 +71,46 @@ function fill(holder: THREE.Group, t: THREE.Object3D, tint?: string) {
   holder.add(c)
 }
 
+/** 가장자리를 잘라 그릴 부품 (원본 좌표에서 가운데로부터 |x| > hx, |z| > hz인 부분은 그리지 않는다) */
+const clips = new Map<PartName, { hx: number; hz: number }>()
+
+/**
+ * 부품을 타일 경계에서 반듯하게 자른다 (타일 밖으로 넘치는 자연경관 디오라마).
+ * 잘린 단면으로 속이 비어 보이지 않게 양면으로 그린다. 같은 부품에는 한 번만 건다.
+ */
+export function clipPart(name: PartName, hx: number, hz: number) {
+  if (clips.has(name)) return
+  clips.set(name, { hx, hz })
+  const t = templates.get(name)
+  if (t) applyClip(t, hx, hz)
+}
+
+function applyClip(t: THREE.Object3D, hx: number, hz: number) {
+  t.updateMatrixWorld(true)
+  const inv = t.matrixWorld.clone().invert()
+  t.traverse((x) => {
+    if (!(x instanceof THREE.Mesh)) return
+    const toRoot = inv.clone().multiply(x.matrixWorld) // 도형 좌표 → 원본(부품) 좌표
+    const m = (x.material as THREE.Material).clone()
+    m.side = THREE.DoubleSide
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.clipMat = { value: toRoot }
+      sh.uniforms.clipHalf = { value: new THREE.Vector2(hx, hz) }
+      sh.vertexShader =
+        'uniform mat4 clipMat;\nvarying vec3 vClip;\n' +
+        sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvClip = (clipMat * vec4(transformed, 1.0)).xyz;')
+      sh.fragmentShader =
+        'uniform vec2 clipHalf;\nvarying vec3 vClip;\n' +
+        sh.fragmentShader.replace(
+          '#include <clipping_planes_fragment>',
+          '#include <clipping_planes_fragment>\nif (abs(vClip.x) > clipHalf.x || abs(vClip.z) > clipHalf.y) discard;',
+        )
+    }
+    m.customProgramCacheKey = () => `clip:${x.uuid}`
+    x.material = m
+  })
+}
+
 function startLoading() {
   if (loading) return
   loading = true
@@ -82,6 +122,8 @@ function startLoading() {
       url,
       (g) => {
         const t = normalize(g.scene)
+        const c = clips.get(name)
+        if (c) applyClip(t, c.hx, c.hz)
         templates.set(name, t)
         for (const w of waiting.get(name) ?? []) fill(w.holder, t, w.tint)
         waiting.delete(name)
