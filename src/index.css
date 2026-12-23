@@ -1387,3 +1387,31 @@ body.build-full .world-mode .side { margin-left: auto; }
   .world-step.next { right: 4px; }
   .scout-slot.floating { right: auto; }
 }
+/* 3D 화면 생산: 아래 띠(성 고르기·끝내기) + 성을 누르면 뜨는 만들 것 목록 */
+.produce-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 66px;
+  z-index: 14;
+  transform: translateX(-50%);
+  max-width: calc(100vw - 200px);
+  padding: 8px 14px;
+  background: color-mix(in srgb, var(--panel) 92%, transparent);
+  border: 2px solid var(--accent);
+  border-radius: 12px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+}
+.produce-bar p { margin: 0 0 6px; }
+.produce-bar .produce-cities { flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; }
+.produce-hint { font-weight: 800; color: #8a5a2b; }
+.threat-line { font-weight: 800; color: #b23a1e; }
+.produce-float h3, .produce-cards h3 { display: flex; align-items: center; gap: 6px; }
+.produce-close { margin-left: auto; padding: 2px 10px; }
+.produce-float { top: calc(50% - 10px); }
+.produce-cards { max-width: min(1100px, calc(100vw - 24px)); }
+.prod-chip.wonder { border-color: #c9a14a; }
+.prod-chip.available { box-shadow: 0 0 0 2px rgba(67, 160, 71, 0.25), 0 0 14px rgba(255, 215, 106, 0.55); }
+@media (max-width: 600px) {
+  .produce-bar { max-width: calc(100vw - 16px); bottom: 56px; padding: 6px 8px; }
+  .produce-hint { display: none; }
+}

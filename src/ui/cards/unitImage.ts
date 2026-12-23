@@ -1,6 +1,6 @@
 import type { Dir } from '../../engine'
 import { MILITARY_CARDS, UNIQUES, dirsKey } from '../../engine'
-import { cardImage } from './cardImages'
+import { cardImage, registeredCards } from './cardImages'
 
 export interface UnitCardData {
   defId: string
@@ -23,4 +23,11 @@ export function unitImage(card: UnitCardData): string | undefined {
     return id ? cardImage('unique', `${id}.${key}`) : undefined
   }
   return cardImage('unit', `${card.defId}.${key}`)
+}
+
+const UNIT_FILES = registeredCards('unit')
+/** 일반 군사 카드의 그림 (방향은 아무거나: 동그란 그림은 같다) */
+export const anyUnitImage = (id: string) => {
+  const f = UNIT_FILES.find((k) => k.startsWith(`${id}.`))
+  return f ? cardImage('unit', f) : undefined
 }
