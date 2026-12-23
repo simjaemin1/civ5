@@ -98,15 +98,9 @@ const spotFree = (r: () => number, margin = 0.18, free?: Free) => {
 }
 
 function palm(g: THREE.Group, x: number, z: number, s: number) {
-  g.add(mesh(new THREE.CylinderGeometry(0.02 * s, 0.03 * s, 0.34 * s, 5), mat('#8a6a3f'), x, BASE_H + 0.17 * s, z))
-  for (let i = 0; i < 5; i++) {
-    const leaf = mesh(new THREE.ConeGeometry(0.05 * s, 0.22 * s, 4), mat('#3c9a3a'), x, BASE_H + 0.34 * s, z)
-    leaf.rotation.z = Math.PI / 2.4
-    leaf.rotation.y = (i / 5) * Math.PI * 2
-    leaf.position.x += Math.cos((i / 5) * Math.PI * 2) * 0.07 * s
-    leaf.position.z -= Math.sin((i / 5) * Math.PI * 2) * 0.07 * s
-    g.add(leaf)
-  }
+  const t = part('palm', 0.36 * s)
+  t.position.set(x, BASE_H, z)
+  g.add(t)
 }
 
 function bush(g: THREE.Group, x: number, z: number, s: number, color: string) {
@@ -200,9 +194,9 @@ function marker(g: THREE.Group, card: TileCard) {
   g.add(gem)
 }
 
-/** 숲·정글 나무 종류: 지형 조합에 따라 고른다 (정글은 같은 나무를 아주 진한 녹색으로 칠한다) */
+/** 숲·정글 나무 종류: 지형 조합에 따라 고른다 (정글은 덩굴 늘어진 정글 나무와 야자) */
 function treeKinds(terrains: Terrain[]): { kinds: PartName[]; tint?: string } {
-  if (terrains.includes('정글')) return { kinds: ['fir', 'oval', 'pine'], tint: '#4f8a3c' }
+  if (terrains.includes('정글')) return { kinds: ['jungle', 'jungle', 'palm'] }
   if (terrains.includes('설원')) return { kinds: ['snow_spruce', 'snow_pine'] }
   if (terrains.includes('툰드라')) return { kinds: ['pine', 'fir', 'snow_pine'] }
   return { kinds: ['oak', 'oval', 'fir', 'pine'] }
@@ -261,6 +255,77 @@ const RESOURCE_PART: Record<string, [PartName, number]> = {
 const at = <T extends THREE.Object3D>(o: T, x: number, y: number, z: number): T => {
   o.position.set(x, y, z)
   return o
+}
+
+/** 언덕 높이: 타일 끝 모서리에서 0으로 시작해 가운데로 완만하게 올라간다 (산처럼 뾰족하지 않게) */
+const HILL_H = 0.26
+/** 가운데가 둥글게 부푼 모양 (cos의 0.8제곱: 모서리는 0, 가운데는 넓게 둥글다) */
+const hillH = (x: number, z: number) => HILL_H * (Math.max(0, Math.cos(Math.PI * x)) * Math.max(0, Math.cos(Math.PI * z))) ** 0.8
+
+/** 타일 윗면 전체를 덮는 언덕 (지형 색, 조금씩 얼룩진 로우폴리) */
+function hillModel(color: string, seed: number): THREE.Mesh {
+  const geo = new THREE.PlaneGeometry(TILE, TILE, 14, 14)
+  geo.rotateX(-Math.PI / 2)
+  const pos = geo.getAttribute('position')
+  const r = rng(seed)
+  const base = new THREE.Color(color)
+  const cols: number[] = []
+  const c = new THREE.Color()
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i)
+    const z = pos.getZ(i)
+    const h = hillH(x, z)
+    const edge = Math.abs(x) > 0.49 || Math.abs(z) > 0.49
+    pos.setY(i, h + (edge ? 0 : (r() - 0.5) * 0.02 * (h / HILL_H + 0.2)))
+    c.copy(base).offsetHSL(0, 0, (r() - 0.5) * 0.05 + (h / HILL_H - 0.6) * 0.16) // 기슭은 어둡게, 꼭대기는 밝게
+    cols.push(c.r, c.g, c.b)
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3))
+  geo.computeVertexNormals()
+  const m = new THREE.Mesh(geo, hillMat)
+  m.position.y = BASE_H + 0.003
+  m.receiveShadow = true
+  m.castShadow = true
+  return m
+}
+const hillMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true })
+
+/** 언덕 경사면에 바로 박힌 광물 (바위 없이). 덩어리 절반쯤이 땅에 묻힌다 */
+function hillOre(g: THREE.Group, res: string) {
+  const ore: Record<string, { color: string; metal?: number; emissive?: string; shape: 'gem' | 'chunk' | 'block' }> = {
+    iron: { color: '#8a4a33', metal: 0.7, shape: 'chunk' },
+    gems: { color: '#e9fbff', metal: 0.2, emissive: '#3c6f80', shape: 'gem' },
+    gold: { color: '#f2c230', metal: 0.9, emissive: '#5a4300', shape: 'chunk' },
+    copper: { color: '#c96f3b', metal: 0.75, shape: 'chunk' },
+    uranium: { color: '#86ff5c', metal: 0.1, emissive: '#2f9a14', shape: 'gem' },
+    coal: { color: '#222222', metal: 0.2, shape: 'chunk' },
+    marble: { color: '#f3f1ec', shape: 'block' },
+    stone: { color: '#a09c94', shape: 'block' },
+  }
+  const o = ore[res]
+  if (!o) return false
+  const m = mat(o.color, { rough: o.shape === 'gem' ? 0.15 : 0.5, metal: o.metal ?? 0, emissive: o.emissive })
+  // 꼭대기에 큰 덩어리, 경사면을 따라 내려가며 작은 덩어리 (앞 모서리 일꾼 자리는 비운다)
+  const spots: [number, number, number][] = [
+    [0, 0, 1.6], [0.1, -0.06, 1.3], [-0.09, -0.08, 1.2], [-0.05, 0.1, 1.2], [0.12, 0.1, 1.1],
+    [0.22, -0.02, 1], [-0.2, -0.16, 0.9], [0.05, -0.22, 1], [0.2, 0.22, 0.9], [-0.24, 0.0, 0.85], [0.26, -0.2, 0.8], [0.02, 0.26, 0.85],
+  ]
+  for (const [x, z, k] of spots) {
+    if (Math.hypot(x - FRONT.x, z - FRONT.z) < 0.18) continue
+    const y = BASE_H + hillH(x, z)
+    let mm: THREE.Mesh
+    if (o.shape === 'block') {
+      mm = mesh(new THREE.BoxGeometry(0.11 * k, 0.08 * k, 0.08 * k), m, x, y + 0.01 * k, z)
+      mm.rotation.set(x * 1.5, k * 2, -z * 1.5)
+    } else {
+      const size = (o.shape === 'gem' ? 0.045 : 0.042) * k
+      mm = mesh(o.shape === 'gem' ? new THREE.OctahedronGeometry(size, 0) : new THREE.DodecahedronGeometry(size, 0), m, x, y + size * 0.15, z)
+      mm.rotation.set(k * 3, k * 5, x * 4)
+      if (o.shape === 'gem') mm.scale.y = 1.6
+    }
+    g.add(mm)
+  }
+  return true
 }
 
 /** 광물 자원 밑의 바위 둔덕 */
@@ -322,7 +387,8 @@ function derrick(g: THREE.Group, y: number) {
 }
 
 /** 자원 하나를 가운데(언덕이면 꼭대기)에 크게 놓는다 */
-function resourceModel(g: THREE.Group, res: string, y: number, sea: boolean, small: boolean) {
+function resourceModel(g: THREE.Group, res: string, y: number, sea: boolean, small: boolean, onHill: boolean) {
+  if (onHill && hillOre(g, res)) return
   const k = small ? 0.82 : 1
   const p = RESOURCE_PART[res]
   if (p) {
@@ -334,7 +400,7 @@ function resourceModel(g: THREE.Group, res: string, y: number, sea: boolean, sma
   }
   const sub = new THREE.Group()
   sub.scale.setScalar(k * 1.15)
-  sub.position.y = y + (small && res === 'aluminum' ? 0.05 : 0) // 언덕 위 노천 광산은 바닥이 묻히지 않게 조금 올린다
+  sub.position.y = y + (onHill && res === 'aluminum' ? 0.005 : 0) // 언덕 꼭대기의 노천 광산 (바닥이 언덕에 묻히지 않게)
   switch (res) {
     case 'iron':
       rockMound(sub, 0)
@@ -411,28 +477,28 @@ export function terrainModel(card: TileCard): THREE.Group {
   const terrains = card.terrains.length ? card.terrains : (['평지'] as Terrain[])
   const has = (t: Terrain) => terrains.includes(t)
   const sea = has('해안')
-  g.add(sea ? base(WATER, '#2f6f9f', true) : base(TOP[has('숲') && !has('언덕') ? '숲' : terrains[0]]))
+  const hill = has('언덕') && !has('산')
+  g.add(sea ? base(WATER, '#2f6f9f', true) : base(TOP[has('숲') && !hill ? '숲' : terrains[0]]))
   const r = rng(card.id + 1)
   const share = terrains.length > 1 ? 0.55 : 1
-  const centerUsed = !!card.resource || has('언덕') || has('산')
+  const centerUsed = !!card.resource || hill || has('산')
   const free: Free = (x, z) => Math.hypot(x - FRONT.x, z - FRONT.z) > 0.2 && (!centerUsed || Math.hypot(x, z) > 0.28)
-  for (const t of terrains) decorate(g, t, r, share, free)
+  // 언덕은 윗면 전체를 덮으므로 다른 지형의 바닥 장식은 생략하고 언덕 색으로 지형을 나타낸다
+  if (!hill) for (const t of terrains) decorate(g, t, r, share, free)
+  else g.add(hillModel(has('사막') ? '#d9bd78' : has('툰드라') ? '#9fae92' : has('정글') ? '#4f9a3f' : '#7fb04e', card.id + 3))
   if (has('숲') || has('정글')) {
     const { kinds, tint } = treeKinds(terrains)
+    const before = g.children.length
     treeRing(g, r, kinds, tint)
     if (!centerUsed) treeFill(g, r, kinds, tint)
+    if (hill) for (const t of g.children.slice(before)) t.position.y = BASE_H + hillH(t.position.x, t.position.z) - 0.01
   }
   let topY = BASE_H
   if (has('산')) {
     g.add(at(part('mountain', 0.74), 0, BASE_H - 0.005, -0.03))
     topY = BASE_H + 0.3
-  } else if (has('언덕')) {
-    // 언덕 모형은 흙빛이라 지형에 맞춰 물들인다 (사막은 모래빛, 툰드라는 잿빛, 나머지는 풀빛)
-    const tint = has('사막') ? '#ffe6a8' : has('툰드라') ? '#c9cbb8' : '#a9d47c'
-    g.add(at(part('hill', 0.82, tint), 0, BASE_H - 0.01, 0))
-    topY = BASE_H + 0.2
-  }
-  if (card.resource) resourceModel(g, card.resource, topY, sea, topY > BASE_H)
+  } else if (hill) topY = BASE_H + HILL_H
+  if (card.resource) resourceModel(g, card.resource, topY, sea, topY > BASE_H, hill)
   marker(g, card)
   return g
 }
@@ -491,7 +557,8 @@ export function unitsModel(card: TileCard, workerColor?: string, flagColor?: str
   const g = new THREE.Group()
   g.name = 'units'
   const sea = card.terrains.includes('해안')
-  const lift = card.terrains.includes('언덕') || card.terrains.includes('산') ? 0.04 : 0
+  const t = card.terrains
+  const lift = t.includes('산') ? 0.04 : t.includes('언덕') ? hillH(FRONT.x, FRONT.z) : 0
   const y = BASE_H + lift
   g.position.set(FRONT.x, 0, FRONT.z)
   if (workerColor) {

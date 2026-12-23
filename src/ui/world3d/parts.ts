@@ -8,10 +8,10 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
  */
 
 export type PartName =
-  | 'fir' | 'oak' | 'pine' | 'oval' | 'snow_spruce' | 'snow_pine'
+  | 'fir' | 'oak' | 'pine' | 'oval' | 'snow_spruce' | 'snow_pine' | 'jungle' | 'palm'
   | 'horse' | 'cattle' | 'sheep' | 'deer' | 'ivory' | 'furs' | 'whale' | 'fish' | 'crab' | 'pearls'
   | 'wheat' | 'sugar' | 'banana' | 'cocoa' | 'incense'
-  | 'hill' | 'mountain' | 'workers' | 'boat'
+  | 'mountain' | 'workers' | 'boat'
 
 const urls = import.meta.glob('./parts/*.glb', { query: '?url', import: 'default', eager: true }) as Record<string, string>
 
@@ -85,7 +85,7 @@ function startLoading() {
 }
 
 /**
- * 부품 하나. size는 가장 긴 변의 길이(타일 한 변 = 1), tint는 꼭짓점 색에 곱할 색(예: 정글 나무를 더 진하게).
+ * 부품 하나. size는 가장 긴 변의 길이(타일 한 변 = 1), tint는 꼭짓점 색에 곱할 색(예: 눈 덮인 나무를 더 희게).
  * 밑면 가운데가 원점이므로 position만 정하면 된다.
  */
 export function part(name: PartName, size: number, tint?: string): THREE.Group {
