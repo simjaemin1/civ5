@@ -284,7 +284,7 @@ export class WorldScene {
     const developed = !!tech && t.player.techs.includes(tech)
     if (developed) o.extras.push(s.tile.card.resource === 'oil' ? oilRig(s.tile.card) : mineModel(s.tile.card))
     const ore = o.group.getObjectByName('ore')
-    if (ore) ore.visible = !(developed && s.tile.card.resource !== 'oil')
+    if (ore) ore.visible = !developed
     const mark = t.mark?.(s.cityId, id) ?? null
     const targeted = t.declarations?.some((d) => (d.kind === 'retake' ? d.attackerId : d.defenderId) === t.player.id && d.cityId === s.cityId && d.tileId === id)
     if (mark === 'selected') o.extras.push(frameModel('#3ddc6a', 0.07))

@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 
 /**
- * VARCO 3D로 만든 부품 모형(나무·자원·산·일꾼 무리·배·성·광산). 파일은 ./parts/*.glb (tools/models/bake.mjs로 텍스처를 살린 채 줄인 것).
+ * VARCO 3D로 만든 부품 모형(나무·자원·산·일꾼 무리·배·성·광산·공장·연구소·유정). 파일은 ./parts/*.glb (tools/models/bake.mjs로 텍스처를 살린 채 줄인 것).
  * 타일은 이 부품을 코드로 조립한다: 바닥판 + 테두리 나무 + 가운데 자원/언덕/산 + 앞 모서리 일꾼·깃발.
  * 파일은 비동기로 불러오므로 part()는 빈 Group을 바로 돌려주고, 불러온 뒤 그 안에 모형을 채운다.
  */
@@ -12,7 +12,7 @@ export type PartName =
   | 'fir' | 'oak' | 'pine' | 'oval' | 'snow_spruce' | 'snow_pine' | 'jungle' | 'palm'
   | 'horse' | 'cattle' | 'sheep' | 'deer' | 'ivory' | 'furs' | 'whale' | 'fish' | 'crab' | 'pearls'
   | 'wheat' | 'sugar' | 'banana' | 'cocoa' | 'incense'
-  | 'mountain' | 'workers' | 'boat' | 'castle' | 'mine'
+  | 'mountain' | 'workers' | 'boat' | 'castle' | 'mine' | 'factory' | 'lab' | 'oilrig'
 
 const urls = import.meta.glob('./parts/*.glb', { query: '?url', import: 'default', eager: true }) as Record<string, string>
 
