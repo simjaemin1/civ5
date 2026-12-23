@@ -1138,3 +1138,77 @@ button.tile.empty.build-cell.target { border-color: var(--accent); color: var(--
 }
 .ty-res:hover .res-tip, .ty-res.open .res-tip { display: flex; }
 .tile-yield:has(.ty-res:hover), .tile-yield:has(.ty-res.open) { z-index: 6; opacity: 1; filter: none; }
+
+/* ───────── 과학기술 카드 열 (TechStacks) ───────── */
+.tstacks { display: flex; flex-direction: column; gap: 8px; min-width: min(940px, calc(100vw - 110px)); }
+.tstack-search { display: flex; gap: 6px; align-items: center; }
+.tstack-search input { flex: 0 1 260px; padding: 5px 10px; border-radius: 16px; border: 1px solid var(--accent); font-size: 14px; }
+.tstack-fan {
+  position: relative;
+  height: 360px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: radial-gradient(ellipse at 50% 30%, #3a4c5e, #1a2632);
+  box-shadow: inset 0 2px 12px rgba(0, 0, 0, 0.5);
+}
+.tstack-hint { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 0 20px; text-align: center; color: rgba(255, 255, 255, 0.7); }
+.tstack-cards { position: absolute; left: 50%; top: 14px; width: 0; height: 0; }
+.tstack-card { position: absolute; left: 0; top: 0; transform-origin: 50% 120%; transition: transform 0.18s ease-out, opacity 0.18s; cursor: pointer; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.5)); }
+.tstack-card.focus { cursor: zoom-in; }
+.tstack-card.laid { opacity: 0.4; }
+.tstack-edge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 13%;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  font-size: 40px;
+  color: rgba(255, 255, 255, 0.35);
+  cursor: pointer;
+  user-select: none;
+}
+.tstack-edge.left { left: 0; background: linear-gradient(90deg, rgba(0, 0, 0, 0.35), transparent); }
+.tstack-edge.right { right: 0; background: linear-gradient(270deg, rgba(0, 0, 0, 0.35), transparent); }
+.tstack-edge:hover { color: #fff; }
+.tstack-info {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  z-index: 210;
+  transform: translateX(-50%);
+  width: min(520px, 76%);
+  padding: 6px 12px;
+  color: #fff;
+  background: rgba(10, 14, 20, 0.85);
+  border: 1px solid rgba(255, 214, 120, 0.5);
+  border-radius: 10px;
+  font-size: 13px;
+}
+.tstack-info ul { margin: 2px 0 0; padding-left: 18px; }
+.tstack-found { margin: 0; padding: 6px 10px; background: #fff3cd; border: 1px solid #e2bf6b; border-radius: 8px; }
+.tstack-cols { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
+.tstack-col {
+  flex: 1 0 82px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 4px;
+  border-radius: 10px;
+  background: rgba(138, 90, 43, 0.08);
+  border: 2px solid transparent;
+  cursor: pointer;
+}
+.tstack-col.on { border-color: var(--accent); background: rgba(226, 191, 107, 0.25); }
+.tstack-pile { position: relative; width: 70px; display: flex; align-items: flex-end; justify-content: center; }
+.tstack-mini { position: absolute; left: 0; width: 70px; height: 50px; overflow: hidden; border-radius: 5px; border: 1px solid rgba(0, 0, 0, 0.35); background: #fbf3df; box-shadow: 0 2px 3px rgba(0, 0, 0, 0.3); font-size: 10px; display: grid; place-items: center; text-align: center; }
+.tstack-mini img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.tstack-empty { width: 70px; height: 50px; border: 2px dashed rgba(138, 90, 43, 0.4); border-radius: 5px; display: grid; place-items: center; font-size: 11px; color: rgba(138, 90, 43, 0.7); }
+.tstack-head { font-size: 12px; font-weight: 700; white-space: nowrap; }
+.tstack-count { font-size: 11px; color: var(--muted, #776); }
+@media (max-width: 600px) {
+  .tstacks { min-width: 0; }
+  .tstack-fan { height: 300px; }
+}

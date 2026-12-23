@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { Player } from '../engine'
 import { civById } from '../engine'
 import { TechTree } from './InfoTabs'
+import { TechStacks } from './TechStacks'
 import { civEmblem } from './civEmblems'
 import { treeFitBox as fitBox } from './treeFit'
 import techIconUrl from '../assets/icons/tech.png'
@@ -16,6 +17,8 @@ export function TechTreeButton({ player, players = [player] }: { player: Player;
   const [open, setOpen] = useState(false)
   const [who, setWho] = useState(player.id)
   const [box, setBox] = useState(fitBox)
+  // 보기: 카드 열(연구한 카드가 쌓이는 더미, 기본) / 트리(선행·후행 화살표)
+  const [view, setView] = useState<'stack' | 'tree'>('stack')
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
@@ -66,11 +69,19 @@ export function TechTreeButton({ player, players = [player] }: { player: Player;
             <div className="tree-overlay-head">
               <b>
                 기술표 — {civById(shown.civId).name}
-                {mine ? ' (나)' : ''} · {shown.techs.length}개 <small className="muted">카드를 누르면 효과를 크게 봅니다</small>
+                {mine ? ' (나)' : ''} · {shown.techs.length}개 
               </b>
-              <button onClick={() => setOpen(false)}>닫기 ✕</button>
+              <span className="row">
+                <button className={view === 'stack' ? 'primary' : ''} onClick={() => setView('stack')} title="열마다 연구한 카드가 쌓이는 카드 더미">
+                  🗂 카드 열
+                </button>
+                <button className={view === 'tree' ? 'primary' : ''} onClick={() => setView('tree')} title="선행·후행 기술 화살표">
+                  🌳 트리
+                </button>
+                <button onClick={() => setOpen(false)}>닫기 ✕</button>
+              </span>
             </div>
-            <TechTree key={shown.id} player={shown} fit={box} glow={mine} />
+            {view === 'stack' ? <TechStacks key={shown.id} player={shown} glow={mine} /> : <TechTree key={shown.id} player={shown} fit={box} glow={mine} />}
           </div>
         </div>
       )}
