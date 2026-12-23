@@ -2,7 +2,8 @@ import { CityTag } from '../icons'
 import { Overlay } from '../Overlay'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Placement } from '../../engine'
-import { apply, civById, declarationTargets, totalWorkers, RuleError } from '../../engine'
+import { apply, civById, declarationTargets, happiness, totalWorkers, RuleError } from '../../engine'
+import { growthOf } from '../growth'
 import { Board } from '../Board'
 import { TileView } from '../TileView'
 import { RecallBox } from './RecallBox'
@@ -106,8 +107,8 @@ export function PlacePanel({ game, player, dispatch }: PanelProps) {
 
   const preview = useMemo(() => {
     try {
-      const t = apply(game, { type: 'placeWorkers', placements }).players[player.id].turn!.yields
-      return { ok: true as const, y: t }
+      const turn = apply(game, { type: 'placeWorkers', placements }).players[player.id].turn!
+      return { ok: true as const, y: turn.yields, skip: !!turn.skipFoodSettle }
     } catch (e) {
       return { ok: false as const, msg: e instanceof RuleError ? e.message : String(e) }
     }
@@ -226,6 +227,43 @@ export function PlacePanel({ game, player, dispatch }: PanelProps) {
       : canWar && left === 1
         ? null // 선전포고용으로 1개 남긴 것으로 본다
         : `일꾼 ${idle}개가 놀고 있습니다${canWar ? ' (선전포고에는 1개면 충분)' : ''}. 빈 타일에 올리지 않으면 산출이 없습니다.`
+  // 이 배치로는 성장하지 못하거나 기근인데, 이 도시 일꾼을 식량이 많은 타일로 옮기면 성장하거나 기근을 피할 수 있으면 확정 전에 묻는다 (사용자 요청)
+  const growthWarn = useMemo(() => {
+    if (!preview.ok || preview.skip) return null
+    const happy = happiness(player)
+    const liberty = player.policy === 'liberty'
+    const foodOf = (pl: Placement[], cityId: number): number | null => {
+      try {
+        return apply(game, { type: 'placeWorkers', placements: pl }).players[player.id].turn!.yields.cities.find((y) => y.cityId === cityId)?.food ?? 0
+      } catch {
+        return null
+      }
+    }
+    let grow = false
+    let famine = false
+    for (const c of player.cities) {
+      const now = preview.y.cities.find((y) => y.cityId === c.id)?.food ?? 0
+      const g = growthOf({ food: now, workers: c.workers, total, cap: happy, liberty, skip: false })
+      if (g.state !== 'keep' && g.state !== 'famine') continue
+      if (g.state === 'keep' && total >= happy) continue
+      // 이 도시의 일반 일꾼만 빼고 다시 놓아 본다 (장군·몽골의 상대 타일 일꾼은 그대로)
+      const others = placements.filter((p) => p.cityId !== c.id || p.general || p.enemy)
+      const base = foodOf(others, c.id)
+      if (base === null) continue
+      const mine = placements.length - others.length
+      const k = Math.min(cap(c) - enemy.filter((e) => e.cityId === c.id).length, mine + Math.max(0, idle))
+      const gains = c.tiles
+        .filter((t) => t.role !== 'city' && (t.occupiedBy === undefined || t.occupiedBy === player.id) && !generals.has(t.card.id))
+        .map((t) => (foodOf([...others, { cityId: c.id, tileId: t.card.id }], c.id) ?? base) - base)
+        .sort((a, b) => b - a)
+      const best = base + gains.slice(0, Math.max(0, k)).reduce((a, b) => a + b, 0)
+      if (g.state === 'famine' && best >= c.workers) famine = true
+      else if (g.state === 'keep' && best >= c.workers * 2) grow = true
+    }
+    return famine ? '인구 감소를 피할 수 있는 배치가 있습니다! 정말 이렇게 배치하시겠습니까?' : grow ? '인구 성장이 가능한 배치가 있습니다! 정말 이렇게 배치하시겠습니까?' : null
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [preview, placements, game, player, idle])
+  const confirmWarn = [growthWarn, idleWarn].filter(Boolean).join(' ') || null
   const canScout =
     deckSize(game) === 0
       ? { ok: false, why: '타일 덱이 비어 정찰할 수 없습니다' }
@@ -324,7 +362,7 @@ export function PlacePanel({ game, player, dispatch }: PanelProps) {
         {warHint && <p className="war-hint">⚔ {warHint}</p>}
         <div className="row place-confirm">
           {preview.ok ? <Forecast y={preview.y} /> : <span className="error">{preview.msg}</span>}
-          <ConfirmButton className="primary confirm-btn" hotkey disabled={!preview.ok} warn={idleWarn} onClick={() => dispatch({ type: 'placeWorkers', placements })}>
+          <ConfirmButton className="primary confirm-btn" hotkey disabled={!preview.ok} warn={confirmWarn} onClick={() => dispatch({ type: 'placeWorkers', placements })}>
             배치 확정
           </ConfirmButton>
         </div>
