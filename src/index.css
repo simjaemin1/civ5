@@ -799,3 +799,190 @@ button.tile.empty.build-cell.target { border-color: var(--accent); color: var(--
     flex: 1;
   }
 }
+
+/* ───────── 일꾼 토큰 모음 (화면 아래쪽에 붙어 따라온다) ───────── */
+.worker-tray {
+  position: sticky;
+  bottom: 6px;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 8px 10px;
+  color: #f6ead0;
+  background: linear-gradient(180deg, #1a2836, #0e1822);
+  isolation: isolate;
+  border: 1px solid rgba(226, 191, 107, 0.55);
+  border-radius: 10px;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.tray-pop {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  font-size: 16px;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 8px;
+}
+.tray-sep {
+  margin: 0 2px;
+  opacity: 0.5;
+}
+.tray-city {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 8px 6px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(226, 191, 107, 0.18);
+  border-radius: 8px;
+}
+.tray-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tray-food {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 8px;
+  font-size: 14px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+}
+.tray-food b {
+  font-size: 16px;
+}
+.tray-state {
+  margin-left: 4px;
+  font-weight: 700;
+}
+.tray-food.g-grow { background: rgba(80, 170, 70, 0.35); color: #d9ffc9; }
+.tray-food.g-famine { background: rgba(200, 50, 40, 0.45); color: #ffd6cf; animation: tray-warn 1.2s ease-in-out infinite; }
+.tray-food.g-capped { background: rgba(210, 160, 40, 0.35); color: #ffeab0; }
+@keyframes tray-warn {
+  50% { box-shadow: 0 0 0 3px rgba(255, 90, 70, 0.35); }
+}
+.tray-rule {
+  display: flex;
+  gap: 5px;
+}
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 7px;
+  font-size: 12px;
+  line-height: 20px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: rgba(246, 234, 208, 0.75);
+}
+.pill .res-icon { height: 1.05em; }
+.pill.up.now { border-color: #8fd18f; color: #d9ffc9; background: rgba(80, 170, 70, 0.25); }
+.pill.down.now { border-color: #ff8a80; color: #ffd6cf; background: rgba(200, 50, 40, 0.3); }
+.tray-tokens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-height: 36px;
+  align-items: center;
+}
+.tray-tokens.bad { animation: tray-shake 0.35s; }
+@keyframes tray-shake {
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+.tray-bad { color: #ffb4a8; font-size: 12px; }
+.token {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  background: radial-gradient(circle at 35% 30%, #5fbf63, #2e7d32);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.5);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.token img { width: 30px; height: 30px; border-radius: 50%; pointer-events: none; }
+.token.on { opacity: 0.45; filter: grayscale(0.3); }
+.token.on:not(:disabled) { cursor: pointer; }
+.token.on:not(:disabled):hover { opacity: 0.8; }
+.token.free:not(:disabled) { cursor: grab; border-color: #fbe7ad; box-shadow: 0 0 0 2px rgba(226, 191, 107, 0.35), 0 3px 8px rgba(0, 0, 0, 0.5); }
+.token.free:not(:disabled):hover { transform: translateY(-2px); }
+.token.free.lifted { opacity: 0.25; }
+.token:disabled { cursor: default; }
+.token.busy { font-size: 18px; background: #44566b; }
+.token.idle { background: #44566b; opacity: 0.6; }
+.tray-busy {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  background: rgba(200, 50, 40, 0.25);
+  border-radius: 8px;
+}
+.tray-hint {
+  flex-basis: 100%;
+  color: rgba(246, 234, 208, 0.65);
+  font-size: 12px;
+}
+.token-ghost {
+  position: fixed;
+  z-index: 9999;
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 2px solid #fbe7ad;
+  background: radial-gradient(circle at 35% 30%, #5fbf63, #2e7d32);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+  transform: scale(1.1);
+}
+.token-ghost img { width: 40px; height: 40px; border-radius: 50%; }
+[data-drop-tile].drop-hover { outline: 3px solid #43a047; outline-offset: 2px; border-radius: 8px; }
+@media (max-width: 600px) {
+  .worker-tray { flex-wrap: nowrap; overflow-x: auto; bottom: 0; border-radius: 10px 10px 0 0; }
+  .tray-city, .tray-pop, .tray-busy { flex: none; }
+  .tray-hint { display: none; }
+}
+/* 3D 지도 화면: 토큰 모음이 지도 위 화면 아래 가운데에 뜬다 */
+.worker-tray.floating {
+  position: fixed;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  z-index: 20;
+  margin: 0;
+  max-width: calc(100vw - 20px);
+  width: max-content;
+}
+@media (max-width: 600px) {
+  .worker-tray.floating { left: 0; right: 0; bottom: 0; transform: none; width: auto; max-width: none; }
+  .world-mode { padding-bottom: 150px; }
+}
+/* 일꾼 토큰 = 육상 일꾼 3D 모형 그림 (동그란 아이콘 대신) */
+.token:has(.worker3d) { width: 52px; height: 54px; border: 0; border-radius: 8px; background: none; box-shadow: none; }
+.token .worker3d { width: 52px; height: 52px; border-radius: 0; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.55)); }
+.token.free:not(:disabled):has(.worker3d) { box-shadow: none; background: radial-gradient(circle at 50% 70%, rgba(251, 231, 173, 0.28), transparent 70%); }
+.token-ghost:has(.worker3d) { width: 72px; height: 72px; margin: -40px 0 0 -36px; border: 0; background: none; box-shadow: none; }
+.token-ghost .worker3d { width: 72px; height: 72px; border-radius: 0; filter: drop-shadow(0 10px 8px rgba(0, 0, 0, 0.5)); }
+/* 휴대폰 3D 지도에서 일꾼 배치: 옆 패널을 접고 배치 패널을 줄여 지도 타일이 보이게 한다 (토큰을 끌어 놓을 자리) */
+@media (max-width: 600px) {
+  .world-mode.placing .side { display: none; }
+  .world-mode.placing .main { max-height: 30vh; }
+  .worker-tray.floating { gap: 6px; padding: 6px 8px; }
+  .worker-tray.floating .tray-pop { padding: 2px 8px; font-size: 14px; }
+}

@@ -33,6 +33,7 @@ import { TilePlacer } from './panels/TilePlacer'
 import { TurnSteps } from './TurnSteps'
 import { useEnterHotkey, useTurnTitle } from './hooks'
 import { revealsInfo, turnKey } from './gameInfo'
+import { WorkerTray } from './WorkerTray'
 
 const PHASE: Record<GameState['phase'], string> = {
   setup: '게임 준비',
@@ -258,7 +259,7 @@ export function GameScreen({ initial, seats, onExit }: Props) {
 
   return (
     <WorldBoardCtx.Provider value={world ? worldStore : null}>
-    <div className={`game${world ? ' world-mode' : ''}${world && mapOnly ? ' map-only' : ''}`}>
+    <div className={`game${world ? ' world-mode' : ''}${world && mapOnly ? ' map-only' : ''}${world && game.phase === 'place' && !actorSeat.ai && !curtain && !over ? ' placing' : ''}`}>
       {world && <WorldBackdrop game={game} focusId={peekId ?? player.id} store={worldStore} />}
       {pendingReport && (
         <BattleReportModal
@@ -366,6 +367,17 @@ export function GameScreen({ initial, seats, onExit }: Props) {
           {main}
           {showBoard && <Board game={game} player={player} />}
           {actorSeat.ai && !over && <Board game={game} player={player} />}
+          {/* 일꾼 토큰 모음 (배치 단계에는 PlacePanel이 끌 수 있는 토큰으로 띄운다) */}
+          {!over && !curtain && !actorSeat.ai && !placingTile && !['setup', 'place', 'battle'].includes(game.phase) && (
+            <WorkerTray
+              player={player}
+              yields={
+                yields
+                  ? { ...yields, cities: yields.cities.map((c) => ({ ...c, food: c.food - (player.turn?.foodByCity?.[c.cityId] ?? 0) })) }
+                  : null
+              }
+            />
+          )}
             </>
           )}
         </div>

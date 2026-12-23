@@ -12,6 +12,8 @@ import { ICON } from '../format'
 import type { PanelProps } from './types'
 import { ConfirmButton } from '../ConfirmButton'
 import { Help } from '../prefs'
+import { WorkerTray } from '../WorkerTray'
+import type { TrayPlace } from '../WorkerTray'
 
 /**
  * 지난 차례 배치 중 지금도 유효한 것을 그대로 올려 둔다.
@@ -113,6 +115,31 @@ export function PlacePanel({ game, player, dispatch }: PanelProps) {
       if (onCityOf(cityId) < cap(city) && used + reserved < total && !generals.has(tileId)) next.add(tileId)
     }
     setPlaced(next)
+  }
+
+  // 일꾼 토큰 모음(화면 한쪽): 토큰을 끌어 타일에 놓거나, 올린 토큰을 눌러 가장 나중에 올린 일꾼부터 내린다
+  const tray: TrayPlace = {
+    free: (cityId) => {
+      const c = player.cities.find((x) => x.id === cityId)!
+      return Math.max(0, Math.min(cap(c) - onCityOf(cityId), total - reserved - used))
+    },
+    onTiles: onCityOf,
+    drop: (cityId, t) => {
+      const tile = player.cities.find((c) => c.id === cityId)?.tiles.find((x) => x.card.id === t.tileId)
+      if (!tile || tile.role === 'city' || placed.has(t.tileId) || generals.has(t.tileId)) return
+      if (tile.occupiedBy !== undefined && tile.occupiedBy !== player.id) return
+      const city = player.cities.find((c) => c.id === cityId)!
+      if (onCityOf(cityId) < cap(city) && used + reserved < total) setPlaced(new Set([...placed, t.tileId]))
+    },
+    recall: (cityId) => {
+      const last = [...placed].reverse().find((id) => cityOf(id).id === cityId)
+      if (last !== undefined) setPlaced(new Set([...placed].filter((id) => id !== last)))
+      else {
+        const e = [...enemy].reverse().find((x) => x.cityId === cityId)
+        if (e) setEnemy(enemy.filter((x) => x !== e))
+      }
+    },
+    scoutCity: player.scoutCity ?? undefined,
   }
 
   // 놀고 있는 일꾼이 있는데 빈 타일도 있으면 확정 전에 한 번 묻는다
@@ -282,6 +309,8 @@ export function PlacePanel({ game, player, dispatch }: PanelProps) {
           </div>
         </section>
       )}
+      {/* 일꾼 토큰 모음: 화면 아래쪽에 붙어 있다 (판을 내려 봐도 따라온다) */}
+      <WorkerTray player={player} yields={preview.ok ? preview.y : (player.turn?.yields ?? null)} place={tray} />
       {askEnemy && (
         <Overlay>
         <div className="modal-backdrop" onClick={() => setAskEnemy(null)} role="dialog" aria-modal="true" aria-label="일꾼을 쓸 도시">
