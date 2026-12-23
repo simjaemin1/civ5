@@ -6,6 +6,7 @@ import { josa } from '../format'
 import { TileView } from '../TileView'
 import { battleCards, coastalBonus, sidesHeld } from '../gameInfo'
 import { Help } from '../prefs'
+import { ConfirmButton } from '../ConfirmButton'
 import type { PanelProps } from './types'
 
 /** 지형 + 자원·자연경관·사적지 (같은 지형 타일을 구분할 수 있게) */
@@ -126,9 +127,10 @@ export function DeclarePanel({ game, player, dispatch }: PanelProps) {
         {sel && inGroup(sel) && <TargetCard game={game} me={player} t={sel} onCancel={() => setSel(null)} onDeclare={() => dispatch({ type: 'declareWar', defenderId: sel.defenderId, cityId: sel.cityId, tileId: sel.tileId })} />}
       </div>
 
-      <button className={sel ? '' : 'primary'} data-hotkey={sel ? undefined : ''} onClick={() => dispatch({ type: 'endTurn' })}>
+      {/* 선전포고할 곳이 있는데 그냥 끝내려 하면 한 번 묻는다 (사용자 요청) */}
+      <ConfirmButton className={sel ? '' : 'primary'} hotkey={!sel} warn="선전포고가 가능합니다! 정말 종료하시겠습니까?" onClick={() => dispatch({ type: 'endTurn' })}>
         선전포고하지 않고 차례 끝내기 (식량 정산)
-      </button>
+      </ConfirmButton>
     </div>
   )
 }
