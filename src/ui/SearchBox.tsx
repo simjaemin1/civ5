@@ -1,8 +1,22 @@
 import { useEffect, useState } from 'react'
 import { Overlay } from './Overlay'
 import { KIND_LABEL, entryOf } from './encyclopedia'
-import type { Item, Ref } from './encyclopedia'
+import type { EntryKind, Item, Ref } from './encyclopedia'
 import { searchWords } from './searchWords'
+import { cardImage } from './cards/cardImages'
+import { Crop } from './cards/cardCrop'
+import { anyUnitImage } from './cards/unitImage'
+import { RESOURCE_ICON, RESOURCE_IMG } from './resourceIcons'
+
+/** 도감 항목의 그림: 카드 그림과 둥근 기호 (사용자 요청). 자원은 자원 기호만 */
+function entryArt(kind: EntryKind, id: string): { img?: string; crop?: 'tech' | 'wonder' | 'policy' | 'unit'; wide?: boolean; mark?: string; markImg?: string } {
+  if (kind === 'tech') return { img: cardImage('tech', id), crop: 'tech' }
+  if (kind === 'wonder') return { img: cardImage('wonder', id), crop: 'wonder', wide: true }
+  if (kind === 'policy') return { img: cardImage('policy', id), crop: 'policy' }
+  if (kind === 'card') return { img: anyUnitImage(id), crop: 'unit' }
+  if (kind === 'luxury' || kind === 'strategic') return { markImg: RESOURCE_IMG[id], mark: RESOURCE_ICON[id] }
+  return {}
+}
 
 /**
  * 오른쪽 칸 맨 위의 검색창: 글자를 치면 도감에 등록된 이름 중 맞는 것이 아래에 뜨고, 누르면 도감 창이 화면 위에 뜬다.
@@ -62,6 +76,7 @@ function Encyclopedia({ start, onClose }: { start: Ref; onClose: () => void }) {
   const [stack, setStack] = useState<Ref[]>([start])
   const cur = stack[stack.length - 1]
   const entry = entryOf(cur.kind, cur.id)
+  const art = entryArt(cur.kind, cur.id)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', onKey)
@@ -87,19 +102,25 @@ function Encyclopedia({ start, onClose }: { start: Ref; onClose: () => void }) {
               ←
             </button>
           )}
+          {art.img && art.crop && <Crop src={art.img} id={cur.id} kind={art.crop} size={52} alt={entry.title} />}
+          {!art.img && art.markImg && <img className="wiki-mark-img" src={art.markImg} alt="" />}
+          {!art.img && !art.markImg && art.mark && <span className="wiki-mark">{art.mark}</span>}
           <h2>
             {entry.title} <small className="muted">{KIND_LABEL[entry.kind]}</small>
           </h2>
           <button onClick={onClose}>닫기 ✕</button>
         </div>
-        <dl className="wiki-rows">
-          {entry.rows.map((r) => (
-            <div key={r.label} className="wiki-row">
-              <dt>{r.label}</dt>
-              <dd>{r.items.map(item)}</dd>
-            </div>
-          ))}
-        </dl>
+        <div className={`wiki-body${art.img ? ' has-art' : ''}${art.wide ? ' wide' : ''}`}>
+          {art.img && <img className="wiki-card" src={art.img} alt={`${entry.title} 카드`} draggable={false} />}
+          <dl className="wiki-rows">
+            {entry.rows.map((r) => (
+              <div key={r.label} className="wiki-row">
+                <dt>{r.label}</dt>
+                <dd>{r.items.map(item)}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
       </div>
     </div>
     </Overlay>

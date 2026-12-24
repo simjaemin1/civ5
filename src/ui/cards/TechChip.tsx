@@ -101,13 +101,13 @@ export function TechChip({ tech, state, onClick, player, size = 64 }: Props) {
         <span className="tech-chip-unlocks">
           {units.map((u) => (
             <span key={u.id} className="tech-chip-unlock">
-              <Crop src={anyUnitImage(u.id)} kind="unit" size={38} alt={u.name} />
+              <Crop src={anyUnitImage(u.id)} kind="unit" size={30} alt={u.name} />
               <small>{u.name}</small>
             </span>
           ))}
           {wonders.map((w) => (
             <span key={w.id} className="tech-chip-unlock wonder">
-              <Crop src={cardImage('wonder', w.id)} kind="wonder" size={38} alt={w.name} />
+              <Crop src={cardImage('wonder', w.id)} kind="wonder" size={30} alt={w.name} />
               <small>{w.name}</small>
             </span>
           ))}
@@ -119,7 +119,7 @@ export function TechChip({ tech, state, onClick, player, size = 64 }: Props) {
           <small>다음 ▸</small>
           {next.map((t) => (
             <span key={t.id} className="tr-next-item">
-              <Crop src={cardImage('tech', t.id)} id={t.id} kind="tech" size={30} alt={t.name} />
+              <Crop src={cardImage('tech', t.id)} id={t.id} kind="tech" size={24} alt={t.name} />
               <small>{t.name}</small>
             </span>
           ))}
