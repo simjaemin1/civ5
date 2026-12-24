@@ -965,7 +965,7 @@ button.tile.empty.build-cell.target { border-color: var(--accent); color: var(--
   .tray-hint { display: none; }
 }
 /* 3D 지도 화면: 일꾼·장군 토큰은 지도 칸이 아니라 화면 오른쪽 아래("다음" 화살표 위) 정해진 자리에 놓인다 (tokenDock). 다른 나라를 보러 가도 따라온다 */
-#token-dock { position: fixed; right: 16px; bottom: 104px; z-index: 20; display: flex; align-items: flex-end; gap: 14px; pointer-events: none; max-width: calc(100vw - 32px); }
+#token-dock { position: fixed; right: 16px; bottom: 108px; z-index: 20; display: flex; align-items: flex-end; gap: 14px; pointer-events: none; max-width: calc(100vw - 32px); }
 @media (max-width: 600px) { #token-dock { right: 6px; left: 6px; bottom: 6px; justify-content: flex-end; overflow-x: auto; } }
 .worker-tray.floating { display: flex; align-items: flex-end; gap: 14px; position: static; margin: 0; padding: 0; background: none; border: 0; box-shadow: none; pointer-events: none; }
 .worker-tray.floating .tray-city {
@@ -1022,6 +1022,11 @@ button.tile.empty.build-cell.target { border-color: var(--accent); color: var(--
 .forecast-row b { min-width: 22px; text-align: right; font-variant-numeric: tabular-nums; }
 .forecast-row b.wide { flex: 1; }
 .forecast-row.head { font-size: 12px; }
+/* 숫자 한 줄 맞춤: 줄·칸은 격자에 그대로 풀어 놓는다 */
+.fc-grid { display: grid; align-items: center; column-gap: 8px; row-gap: 4px; }
+.fc-grid .forecast-row, .fc-grid .fc-cell { display: contents; }
+.fc-grid .forecast-row b { text-align: right; }
+.fc-grid .fc-fate { margin-left: -4px; }
 .forecast-row.head span { min-width: 22px; display: flex; justify-content: flex-end; }
 .forecast-row.head span:first-child { min-width: 24px; }
 /* 3D 화면: 왼쪽 위 명령 창(.main) 바로 오른쪽에 붙어 뜬다 (사용자 요청) */
@@ -1424,6 +1429,17 @@ img.res-mark { width: 20px; height: 15px; object-fit: contain; }
 .world-step { position: fixed; z-index: 14; }
 .world-step.prev { left: 16px; }
 .world-step.next { right: 16px; }
+/* PC: 아래 "뒤로"·"다음"은 크게, 가로로 긴 직사각형 (휴대폰은 정사각형 그대로) (사용자 요청) */
+@media (min-width: 601px) {
+  .world-step { flex-direction: row; gap: 12px; min-width: 190px; height: 76px; padding: 0 22px 4px; font-size: 48px; border-radius: 14px; }
+  .world-step small { font-size: 17px; margin-top: 4px; }
+  .world-step.next small { max-width: 170px; text-align: left; }
+  .world-step.prev small { text-align: left; }
+}
+/* 이번 단계에 할 일을 다 했으면 "다음"이 빛난다 */
+.world-step.next.ready { color: #2b1a05; background: linear-gradient(180deg, #ffe7a0, #e0b04a); border-color: #fff4c8; animation: step-ready 1.4s ease-in-out infinite; }
+.world-step.next.ready:hover { background: linear-gradient(180deg, #fff0bf, #ebbd57); }
+@keyframes step-ready { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 220, 120, 0.85), 0 4px 14px rgba(0, 0, 0, 0.4); } 50% { box-shadow: 0 0 0 10px rgba(255, 220, 120, 0), 0 0 26px 6px rgba(255, 214, 102, 0.75); } }
 @media (max-width: 600px) {
   .world-step { bottom: auto; top: 46%; min-width: 44px; height: 54px; font-size: 32px; padding: 0 6px 4px; }
   .world-step.prev { left: 4px; }
@@ -1453,6 +1469,13 @@ img.res-mark { width: 20px; height: 15px; object-fit: contain; }
 .plan-food label { display: flex; align-items: center; gap: 6px; }
 /* 왼쪽 위 명령 블록이 없으면 "예상" 창을 그 자리(왼쪽 위 끝)에 */
 @media (min-width: 761px) {
-  .forecast.floating.corner { left: 16px; transition: left 0.16s ease; }
-  .forecast.floating.corner.pushed { left: 624px; }
+  /* 3D 왼쪽 위 "예상" 창: 화면 끝에서 조금 띄우고 크게 (사용자 요청) */
+  .forecast.floating.corner { left: 28px; top: 96px; transition: left 0.16s ease; padding: 12px 20px 16px; gap: 10px; min-width: 150px; border-radius: 14px; }
+  .forecast.floating.corner.pushed { left: 632px; }
+  .forecast.floating.corner .forecast-title { font-size: 16px; }
+  .forecast.floating.corner .forecast-row { font-size: 27px; gap: 12px; }
+  .forecast.floating.corner .forecast-row .res-icon { height: 32px; }
+  .forecast.floating.corner .forecast-row b { min-width: 30px; }
+  .forecast.floating.corner .fc-fate { margin-left: -2px; font-size: 19px; }
+  .forecast.floating.corner .fc-grid { column-gap: 14px; row-gap: 10px; }
 }

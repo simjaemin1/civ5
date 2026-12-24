@@ -23,41 +23,51 @@ export function Forecast({ y, player, skip = false, corner = false, pushed = fal
   const box = (
     <aside className={`forecast${floating ? ' floating' : ''}${corner ? ' corner' : ''}${pushed ? ' pushed' : ''}`} aria-label="예상 산출">
       <div className="forecast-title">예상</div>
-      {many && (
-        <div className="forecast-row head">
-          <span />
+      {/* 숫자는 한 줄로 세운다: 기호 | (도시마다) 숫자 · 성장 글씨 칸 (사용자 요청) */}
+      <div className="fc-grid" style={{ gridTemplateColumns: `auto repeat(${y.cities.length}, auto auto)` }}>
+        {many && (
+          <div className="forecast-row head">
+            <span />
+            {y.cities.map((c) => (
+              <span key={c.cityId} className="fc-cell">
+                <CityTag id={c.cityId} />
+                <i />
+              </span>
+            ))}
+          </div>
+        )}
+        <div className="forecast-row">
+          <Res name="food" />
+          {y.cities.map((c) => {
+            const f = fate(c.cityId, c.food)
+            return (
+              <span key={c.cityId} className="fc-cell">
+                <b>{c.food}</b>
+                {f ? <small className={`fc-fate ${f.cls}`}>({f.text})</small> : <i />}
+              </span>
+            )
+          })}
+        </div>
+        <div className="forecast-row">
+          <Res name="hammer" />
           {y.cities.map((c) => (
-            <span key={c.cityId}>
-              <CityTag id={c.cityId} />
+            <span key={c.cityId} className="fc-cell">
+              <b>{c.hammer}</b>
+              <i />
             </span>
           ))}
         </div>
-      )}
-      <div className="forecast-row">
-        <Res name="food" />
-        {y.cities.map((c) => {
-          const f = fate(c.cityId, c.food)
-          return (
-            <b key={c.cityId}>
-              {c.food}
-              {f && <small className={`fc-fate ${f.cls}`}>({f.text})</small>}
-            </b>
-          )
-        })}
-      </div>
-      <div className="forecast-row">
-        <Res name="hammer" />
-        {y.cities.map((c) => (
-          <b key={c.cityId}>{c.hammer}</b>
+        {(['gold', 'science'] as const).map((k) => (
+          <div key={k} className="forecast-row">
+            <Res name={k} />
+            {y.cities.map((c, i) => (
+              <span key={c.cityId} className="fc-cell">
+                <b>{i === 0 ? y[k] : ''}</b>
+                <i />
+              </span>
+            ))}
+          </div>
         ))}
-      </div>
-      <div className="forecast-row">
-        <Res name="gold" />
-        <b className="wide">{y.gold}</b>
-      </div>
-      <div className="forecast-row">
-        <Res name="science" />
-        <b className="wide">{y.science}</b>
       </div>
     </aside>
   )

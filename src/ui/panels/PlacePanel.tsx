@@ -339,7 +339,7 @@ export function PlacePanel({ game, player, dispatch, plan: planMode = false }: P
   }, [preview, placements, game, player, idle])
   const confirmWarn = [growthWarn, idleWarn].filter(Boolean).join(' ') || null
   // 3D 화면 오른쪽 아래 "다음" 화살표: 배치 확정
-  useTurnNext({ label: '배치 확정', warn: confirmWarn, disabled: planMode || !preview.ok, run: () => dispatch({ type: 'placeWorkers', placements }) })
+  useTurnNext({ label: '배치 확정', warn: confirmWarn, disabled: planMode || !preview.ok, ready: idle === 0, run: () => dispatch({ type: 'placeWorkers', placements }) })
   const canScout =
     planMode && (player.held || player.scouting)
       ? { ok: false, why: '정찰 칸에 일꾼이 있습니다' }

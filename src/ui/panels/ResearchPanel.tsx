@@ -96,7 +96,7 @@ export function ResearchPanel({ game, player, dispatch }: PanelProps) {
     : null
 
   // 3D 화면 오른쪽 아래 "다음" 화살표: 이번 차례는 연구하지 않고 넘기기
-  useTurnNext({ label: '연구 안 하고 넘기기', warn: skipWarn, run: () => leave(() => dispatch({ type: 'skipResearch' })) })
+  useTurnNext({ label: '연구 안 하고 넘기기', warn: skipWarn, ready: !best, run: () => leave(() => dispatch({ type: 'skipResearch' })) })
   // "예상" 창: 식량·망치를 과학으로 바꾸면 그만큼 바로 바뀐다 (늘 지금 정한 대로)
   const fy = convertFood(turn.yields, canFood ? foodBy : {})
   const shown = canHammer && hammerConv
