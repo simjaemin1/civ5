@@ -1643,3 +1643,33 @@ img.res-mark { width: 20px; height: 15px; object-fit: contain; }
 /* 연구 창: 과학이 모자랄 때 "과학 2 부족!"을 크고 붉게 */
 .confirm-bar.lack { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #ffe3de; border-color: #e0604a; }
 .confirm-bar.lack span { font-size: 22px; font-weight: 900; color: #c0281a; }
+
+/* ───── 전투 결과 3D 장면 (BattleReportModal Scene3D) ───── */
+.modal.br3d { width: min(1060px, 96vw); max-width: none; background: radial-gradient(ellipse at 50% 40%, #3a2c1a, #140f0a); color: #f6ead0; border: 2px solid #c9a24a; }
+.modal.br3d h2 { color: #ffd98a; }
+.modal.br3d .muted { color: #c9b896; }
+.modal.br3d .hits summary, .modal.br3d .result { color: #f6ead0; }
+.br-field { margin: 64px auto 0; }
+.bs-tile.foe { border: 3px solid #b8583c; background: linear-gradient(160deg, rgba(150, 70, 50, 0.85), rgba(90, 40, 30, 0.9)); box-shadow: 0 8px 18px rgba(0, 0, 0, 0.5); }
+.bs-tile.br-tile { cursor: default; transition: box-shadow 0.2s, border-color 0.2s; }
+.bs-tile.br-tile.attacking { border-color: #ffe27a; box-shadow: 0 0 24px rgba(255, 220, 110, 0.85); }
+.bs-tile.br-tile.hit { border-color: #ff4a2a; box-shadow: 0 0 26px rgba(255, 70, 40, 0.9); }
+.bs-unit.br-unit { cursor: default; pointer-events: none; transition: opacity 0.6s, filter 0.6s; }
+.br-unit.doomed .bs-model { filter: drop-shadow(0 0 6px #ff3a2a) sepia(0.4) hue-rotate(-30deg); }
+.br-unit.dead { opacity: 0.35; filter: grayscale(1); }
+.br-unit.lunge-up .bs-model { animation: br-lunge-up 0.7s ease-in-out; }
+.br-unit.lunge-down .bs-model { animation: br-lunge-down 0.7s ease-in-out; }
+.br-unit.shake .bs-model { animation: br-shake 0.45s ease-in-out 0.25s; }
+@keyframes br-lunge-up { 0%, 100% { transform: translate(0, 0); } 40% { transform: translate(26px, -22px) scale(1.06); } }
+@keyframes br-lunge-down { 0%, 100% { transform: translate(0, 0); } 40% { transform: translate(-26px, 22px) scale(1.06); } }
+@keyframes br-shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-7px); } 40% { transform: translateX(7px); } 60% { transform: translateX(-5px); } 80% { transform: translateX(4px); } }
+.br-hp { display: flex; gap: 2px; margin-top: 1px; }
+.br-hp i { width: 12px; height: 6px; border-radius: 2px; background: rgba(0, 0, 0, 0.55); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5); }
+.br-hp i.on { background: #e8402a; }
+.br-pop { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); font-size: 30px; font-weight: 900; color: #ff4a2a; text-shadow: 0 0 4px #000, 0 2px 3px #000; animation: br-pop 0.9s ease-out forwards; }
+@keyframes br-pop { 0% { opacity: 0; transform: translate(-50%, 10px) scale(0.6); } 25% { opacity: 1; transform: translate(-50%, -6px) scale(1.2); } 100% { opacity: 0; transform: translate(-50%, -40px) scale(1); } }
+.br-dmg { position: absolute; z-index: 5; transform: translate(-50%, -50%); padding: 2px 10px; border-radius: 999px; background: rgba(30, 10, 5, 0.85); color: #ffb39e; font-weight: 900; font-size: 16px; border: 1px solid #ff6a4a; white-space: nowrap; }
+@media (max-width: 1100px) { .modal.br3d .br-field { zoom: 0.8; } }
+.br-side { position: absolute; font-size: 17px; font-weight: 900; color: #ffd98a; text-shadow: 0 1px 3px #000; }
+.br-side-top { right: 40px; top: -40px; color: #ffb39e; }
+.br-side-bottom { left: 20px; bottom: 30px; }
