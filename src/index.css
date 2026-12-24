@@ -952,27 +952,28 @@ button.tile.empty.build-cell.target { border-color: var(--accent); color: var(--
   transform: scale(1.1);
 }
 .token-ghost img { width: 40px; height: 40px; border-radius: 50%; }
+.token-ghost.general-ghost img { width: 72px; height: 72px; border-radius: 0; filter: drop-shadow(0 8px 6px rgba(0, 0, 0, 0.45)); }
+.worker-tray.floating .general-token { width: 62px; height: 64px; margin: 0 -8px; padding: 0; background: radial-gradient(ellipse at 50% 82%, rgba(255, 240, 180, 0.5), transparent 62%); border: 0; cursor: grab; touch-action: none; }
+[data-drop-tile].drop-target { outline: 3px solid #29c6d6; outline-offset: 2px; border-radius: 8px; }
 [data-drop-tile].drop-hover { outline: 3px solid #43a047; outline-offset: 2px; border-radius: 8px; }
 @media (max-width: 600px) {
   .worker-tray { flex-wrap: nowrap; overflow-x: auto; bottom: 0; border-radius: 10px 10px 0 0; }
   .tray-city, .tray-pop, .tray-busy { flex: none; }
   .tray-hint { display: none; }
 }
-/* 3D 지도 화면: 막대 없이 도시마다 일꾼 모형을 그 도시 타일 옆 빈 칸에 한데 모아 세운다 (WorldScene.placeWorkers가 자리를 옮김). 인구·성장·기근 표시는 그 위에 */
-.worker-tray.floating { display: contents; }
+/* 3D 지도 화면: 일꾼·장군 토큰은 지도 칸이 아니라 화면 오른쪽 아래("다음" 화살표 위) 정해진 자리에 놓인다 (tokenDock). 다른 나라를 보러 가도 따라온다 */
+#token-dock { position: fixed; right: 16px; bottom: 104px; z-index: 20; display: flex; align-items: flex-end; gap: 14px; pointer-events: none; max-width: calc(100vw - 32px); }
+@media (max-width: 600px) { #token-dock { right: 6px; left: 6px; bottom: 6px; justify-content: flex-end; overflow-x: auto; } }
+.worker-tray.floating { display: flex; align-items: flex-end; gap: 14px; position: static; margin: 0; padding: 0; background: none; border: 0; box-shadow: none; pointer-events: none; }
 .worker-tray.floating .tray-city {
-  position: fixed;
-  left: 0;
-  top: 0;
-  z-index: 20;
-  visibility: hidden;
+  display: flex;
+  flex-direction: column;
   align-items: center;
   gap: 4px;
   padding: 0;
   background: none;
   border: 0;
   pointer-events: none;
-  will-change: transform;
 }
 .worker-tray.floating .tray-city > * { pointer-events: auto; }
 .worker-tray.floating .tray-top { display: flex; gap: 4px; }

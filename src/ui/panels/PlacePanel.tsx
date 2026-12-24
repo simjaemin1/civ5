@@ -233,6 +233,10 @@ export function PlacePanel({ game, player, dispatch, plan: planMode = false }: P
       return Math.max(0, Math.min(cap(c) - onCityOf(cityId), total - reserved - used))
     },
     onTiles: onCityOf,
+    targets: (cityId) =>
+      (player.cities.find((c) => c.id === cityId)?.tiles ?? [])
+        .filter((x) => x.role !== 'city' && !placed.has(x.card.id) && !generals.has(x.card.id) && (x.occupiedBy === undefined || x.occupiedBy === player.id))
+        .map((x) => ({ playerId: player.id, cityId, tileId: x.card.id })),
     drop: (cityId, t) => {
       const tile = player.cities.find((c) => c.id === cityId)?.tiles.find((x) => x.card.id === t.tileId)
       if (!tile || tile.role === 'city' || placed.has(t.tileId) || generals.has(t.tileId)) return
