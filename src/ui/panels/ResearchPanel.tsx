@@ -157,7 +157,7 @@ export function ResearchPanel({ game, player, dispatch }: PanelProps) {
       <div className={floating ? 'cardgrid tech-chips' : 'cardgrid'}>
         {techs.map((t) => {
           const reach = maxPool >= t.cost
-          // 3D 화면: 카드 대신 기호·이름·병종·불가사의만 (설명은 마우스를 올리면)
+          // 3D 화면: 카드 대신 기호·이름·병종·불가사의만 (설명은 기호를 누르면)
           if (floating) return <TechChip key={t.id} player={player} tech={t} state={pool >= t.cost ? 'available' : reach ? 'reach' : 'off'} onClick={() => pick(t.id, t.cost)} />
           return (
             <TechCard
@@ -186,7 +186,7 @@ export function ResearchPanel({ game, player, dispatch }: PanelProps) {
           {' '}(교육학을 연구하면 이 제한이 사라집니다)
         </p>
       )}
-      <Help>{floating ? '기술을 누르면 바로 연구합니다. 마우스를 올리면 효과가 보입니다. 흐린 기술은' : '카드를 누르면 바로 연구합니다. 흐린 카드는'} 식량·망치를 모두 바꿔도 과학이 모자랍니다. 과학이 모자라거나 남으면 얼마인지 알려 줍니다. 식량·망치는 위에서 직접 골라 바꿉니다.</Help>
+      <Help>{floating ? '기술을 누르면 바로 연구합니다. 기호를 누르면 효과가 보입니다. 흐린 기술은' : '카드를 누르면 바로 연구합니다. 흐린 카드는'} 식량·망치를 모두 바꿔도 과학이 모자랍니다. 과학이 모자라거나 남으면 얼마인지 알려 줍니다. 식량·망치는 위에서 직접 골라 바꿉니다.</Help>
       <ConfirmButton className="" hotkey warn={skipWarn} onClick={() => leave(() => dispatch({ type: 'skipResearch' }))}>
         이번 차례는 연구하지 않음
       </ConfirmButton>

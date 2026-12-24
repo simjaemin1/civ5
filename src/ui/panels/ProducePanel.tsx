@@ -169,11 +169,11 @@ export function ProducePanel({ game, player, dispatch }: PanelProps) {
             const prog = game.wonderProgress[w.id] ?? {}
             const can = !mustPolicy && h >= min
             return (
-              <button key={w.id} type="button" className={`tech-chip prod-chip wonder ${can ? 'available' : 'off'}`} disabled={!can} onClick={() => setAsk({ cityId: city.id, wonder: { id: w.id, name: w.name, h } })}>
-                <Crop src={cardImage('wonder', w.id)} kind="wonder" size={92} alt={w.name} />
-                <span className="tech-chip-name">{w.name}</span>
-                <span className="tech-chip-cost">🏛 불가사의</span>
-                {tip([
+              <button key={w.id} type="button" className={`tech-chip prod-chip wonder ${can ? 'available' : 'off'}`} aria-disabled={!can} onClick={() => can && setAsk({ cityId: city.id, wonder: { id: w.id, name: w.name, h } })}>
+                <span className="prod-id">
+                  <Crop src={cardImage('wonder', w.id)} kind="wonder" size={92} alt={w.name} />
+                  {/* 기호를 누르면 능력·효과·필요 망치 (사용자 요청). 나머지 자리를 누르면 생산 */}
+                  {tip([
                   w.name,
                   `효과: ${w.effects.map(wonderEffectText).join(', ')}`,
                   `조건: ${conditionText(w.condition)}`,
@@ -182,6 +182,9 @@ export function ProducePanel({ game, player, dispatch }: PanelProps) {
                   `이번 라운드 투자: ${bidsOf(w.id).bids.length ? bidsOf(w.id).bids.map((b) => `${civById(game.players[b.playerId].civId).name} ${b.hammers}`).join(' · ') : '아직 없음'}`,
                   h < min && `이 도시 망치(${h})가 최소보다 적습니다`,
                 ])}
+                </span>
+                <span className="tech-chip-name">{w.name}</span>
+                <span className="tech-chip-cost">🏛 불가사의</span>
               </button>
             )
           })}
@@ -194,17 +197,19 @@ export function ProducePanel({ game, player, dispatch }: PanelProps) {
               const full = !r.unique && heldCount(player, r.def.id) >= limit ? `${josa(name, '을', '를')} 이미 ${limit}장 가지고 있습니다. 만들면 1장을 골라 버려야 합니다` : null
               const ability = cardText({ defId: r.def.id, unique: r.unique }, false).replace(`${st.name} `, '')
               return (
-                <button key={`${r.def.id}:${r.unique ?? ''}`} type="button" className={`tech-chip prod-chip ${mustPolicy ? 'off' : 'available'}`} disabled={mustPolicy} onClick={() => setAsk({ cityId: city.id, unit: { defId: r.def.id, unique: r.unique, name, cost: r.cost, full } })}>
-                  <Crop src={unitImage(catalogCard(r.def.id, r.unique))} kind="unit" size={92} alt={name} />
-                  <span className="tech-chip-name">{name}</span>
-                  {r.unique && <span className="tech-chip-cost">고유 유닛 {game.uniqueSupply[r.unique]?.length ?? 0}/3</span>}
-                  {tip([
+                <button key={`${r.def.id}:${r.unique ?? ''}`} type="button" className={`tech-chip prod-chip ${mustPolicy ? 'off' : 'available'}`} aria-disabled={mustPolicy} onClick={() => !mustPolicy && setAsk({ cityId: city.id, unit: { defId: r.def.id, unique: r.unique, name, cost: r.cost, full } })}>
+                  <span className="prod-id">
+                    <Crop src={unitImage(catalogCard(r.def.id, r.unique))} kind="unit" size={92} alt={name} />
+                    {tip([
                     name,
                     `능력: ${ability}`,
                     st.text && `효과: ${st.text}`,
                     `필요 망치 ${r.cost}`,
                     full && `⚠ ${full}`,
                   ])}
+                  </span>
+                  <span className="tech-chip-name">{name}</span>
+                  {r.unique && <span className="tech-chip-cost">고유 유닛 {game.uniqueSupply[r.unique]?.length ?? 0}/3</span>}
                 </button>
               )
             })}

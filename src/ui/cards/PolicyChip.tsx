@@ -4,7 +4,7 @@ import { cardImage } from './cardImages'
 import { Crop } from './cardCrop'
 import { ChipTip } from './ChipTip'
 
-/** 띠에 적는 짧은 효과 (자세한 규칙 글은 기호에 마우스를 올리면 뜬다. 규칙은 POLICIES의 desc 그대로) */
+/** 띠에 적는 짧은 효과 (자세한 규칙 글은 기호를 누르면 뜬다. 규칙은 POLICIES의 desc 그대로) */
 const SHORT: Record<PolicyId, string[]> = {
   tradition: ['고른 차례 식량 정산 없음', '일꾼 3 버리면 문화 +2'],
   aesthetics: ['고를 때마다 문화 +1'],
