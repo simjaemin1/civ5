@@ -15,13 +15,15 @@ interface Props {
   onClick: () => void
   /** 연구하는 사람 (이걸 배우면 다음에 열리는 기술을 띠 오른쪽에 보인다) */
   player?: Player
+  /** 기호 크기 (기술이 많으면 작게 해서 연구 창이 스크롤 없이 한 화면에 들어가게) */
+  size?: number
 }
 
 /**
  * 연구 창(3D 화면)의 기술 한 개: 카드 대신 기호·이름·과학 비용, 생산할 수 있게 되는 병종과 불가사의만 보인다.
  * 기호를 누르면 카드의 모든 효과(행복 증가, 산출 증가 등)를 설명 창으로 띄운다 (사용자 요청).
  */
-export function TechChip({ tech, state, onClick, player }: Props) {
+export function TechChip({ tech, state, onClick, player, size = 64 }: Props) {
   const units = MILITARY_CARDS.filter((c) => c.tech === tech.id && !c.uniqueOnly)
   const wonders = WONDER_CARDS.filter((w) => w.tech === tech.id)
   const lines = techCardLines(tech)
@@ -52,7 +54,7 @@ export function TechChip({ tech, state, onClick, player }: Props) {
     >
       {/* 왼쪽: 기호와 그 아래 이름. 나머지 설명은 오른쪽에 (사용자 요청: 카드 모양으로 만들지 않는다) */}
       <span className="tr-id">
-        <Crop src={cardImage('tech', tech.id)} id={tech.id} kind="tech" size={64} alt={tech.name} />
+        <Crop src={cardImage('tech', tech.id)} id={tech.id} kind="tech" size={size} alt={tech.name} />
         <span className="tech-chip-name">{tech.name}</span>
         {/* 정확한 전체 효과는 기호(와 이름)를 누를 때만 (사용자 요청) */}
         <ChipTip>

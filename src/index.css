@@ -1258,6 +1258,7 @@ body.build-full .world-mode .side { margin-left: auto; }
 .tile-yield.hot, .build3d .build-yield.hot { opacity: 1; filter: none; background: linear-gradient(180deg, rgba(40, 34, 26, 0.85), rgba(20, 16, 12, 0.85)); }
 /* 지도에서 끌고 있는 일꾼 */
 .worker-ghost { position: fixed; left: 0; top: 0; z-index: 90; width: 64px; height: 64px; pointer-events: none; filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.5)); }
+.worker-ghost.remove { opacity: 0.6; filter: grayscale(0.7) drop-shadow(0 6px 6px rgba(0, 0, 0, 0.5)); }
 /* 자원 설명창은 내용 길이만큼 넓힌다 (좁은 자원 칩 폭에 눌려 기호가 찌그러지지 않게) */
 .res-tip { width: max-content; max-width: none; }
 .res-tip .res-icon, .res-tip .res-glyph { flex: 0 0 auto; width: auto; height: 18px; object-fit: contain; }
@@ -1299,6 +1300,23 @@ body.build-full .world-mode .side { margin-left: auto; }
 }
 .research-float.open { transform: none; }
 .research-float h3 { margin-top: 0; }
+/* 3D 연구 창: 스크롤 없이 기술 띠만 촘촘히 (사용자 요청) */
+.research-float:has(.tech-row) { padding: 8px 10px; }
+.research-float .tech-chips:has(.tech-row) { padding: 0; gap: 6px; }
+.research-float .tech-chip.tech-row { padding: 5px 12px; gap: 10px; }
+.research-float .tech-chips[data-n] .tr-id { flex-basis: 84px; gap: 1px; }
+.research-float .tech-chips[data-n] .tr-id .tech-chip-name { font-size: 14px; }
+/* "다음 ▸" 기술이 많으면 두 줄 격자로 (띠가 높아지지 않게) */
+.research-float .tr-next:has(.tr-next-item:nth-child(4)) { display: grid; grid-template-columns: auto auto; column-gap: 8px; max-width: 220px; }
+.research-float .tr-next:has(.tr-next-item:nth-child(4)) > small { grid-column: 1 / -1; }
+/* 연구 창 아래는 식량→과학 창 자리 */
+.research-float:has(.tech-row) { max-height: calc(100vh - 224px); }
+/* 식량·망치 → 과학: 연구 창 밖, "뒤로" 버튼 오른쪽의 작은 창 */
+.conv-float { position: fixed; left: 220px; bottom: 16px; z-index: 14; margin: 0; padding: 8px 12px; max-width: calc(100vw - 460px); background: color-mix(in srgb, var(--panel) 92%, transparent); border: 2px solid var(--accent); border-radius: 12px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4); transform: translateY(calc(100% + 30px)); transition: transform 0.16s ease; }
+.conv-float.open { transform: none; }
+.conv-float .conv { margin: 4px 0 0; }
+.conv-sum { font-weight: 700; font-size: 15px; }
+@media (max-width: 600px) { .conv-float { left: 8px; right: 8px; bottom: auto; top: 56px; max-width: none; } }
 .research-float .cardgrid { flex-wrap: nowrap; overflow-x: auto; justify-content: safe center; padding: 6px 4px 12px; }
 .research-float .cardgrid > * { flex: 0 0 auto; }
 @media (max-width: 600px) {
