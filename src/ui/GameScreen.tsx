@@ -251,7 +251,8 @@ export function GameScreen({ initial, seats, onExit }: Props) {
         <PendingPanel game={game} player={player} dispatch={dispatch} />
         <ChoicesPanel game={game} player={player} dispatch={dispatch} />
         <ScoutBox game={game} player={player} dispatch={dispatch} />
-        <ResearchPanel game={game} player={player} dispatch={dispatch} />
+        {/* 3D 화면: 정책을 고르는 동안은 같은 왼쪽 자리를 정책 창이 쓴다 */}
+        {!(world && (player.pendingPolicies > 0 || player.policyOffer)) && <ResearchPanel game={game} player={player} dispatch={dispatch} />}
       </>
     )
   } else if (game.phase === 'produce') {
@@ -260,7 +261,7 @@ export function GameScreen({ initial, seats, onExit }: Props) {
         <PendingPanel game={game} player={player} dispatch={dispatch} />
         <ChoicesPanel game={game} player={player} dispatch={dispatch} />
         <ScoutBox game={game} player={player} dispatch={dispatch} />
-        <ProducePanel game={game} player={player} dispatch={dispatch} />
+        {!(world && player.pendingPolicies > 0) && <ProducePanel game={game} player={player} dispatch={dispatch} />}
       </>
     )
   } else if (game.phase === 'declare') {
@@ -394,7 +395,8 @@ export function GameScreen({ initial, seats, onExit }: Props) {
           {showBoard && <Board game={game} player={player} />}
           {actorSeat.ai && !over && <Board game={game} player={player} />}
           {/* 일꾼 토큰 모음 (배치 단계에는 PlacePanel이 끌 수 있는 토큰으로 띄운다) */}
-          {!over && !curtain && !actorSeat.ai && !placingTile && !['setup', 'place', 'battle'].includes(game.phase) && (
+          {/* 3D 선전포고 차례에는 일꾼 토큰 자리에 장군 토큰이 선다 (WorldView MyGenerals) */}
+          {!over && !curtain && !actorSeat.ai && !placingTile && !['setup', 'place', 'battle'].includes(game.phase) && !(world && game.phase === 'declare') && (
             <WorkerTray
               player={player}
               yields={

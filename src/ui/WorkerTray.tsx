@@ -5,7 +5,8 @@ import { happiness, totalWorkers } from '../engine'
 import { growthOf } from './growth'
 import type { Growth } from './growth'
 import { CityTag, Icon, Res } from './icons'
-import { hoverTile, setWorkerAnchor, tileAt } from './workerDrag'
+import { hoverTile, showTargets, tileAt } from './workerDrag'
+import { tokenDock } from './tokenDock'
 import { usePrefs } from './prefsStore'
 import { useWorkerToken } from './useWorkerToken'
 import type { TileTarget } from './workerDrag'
@@ -21,6 +22,8 @@ export interface TrayPlace {
   free: (cityId: number) => number
   /** 도시마다 지금 타일에 올린 일꾼 수 */
   onTiles: (cityId: number) => number
+  /** 이 도시 일꾼을 올릴 수 있는 타일 (토큰을 집으면 테두리를 켠다) */
+  targets?: (cityId: number) => TileTarget[]
   /** 토큰을 이 타일에 놓았다 (그 도시 일꾼이어야 한다) */
   drop: (cityId: number, t: TileTarget) => void
   /** 올린 일꾼 토큰을 누르면: 그 도시에서 가장 나중에 올린 일꾼을 내린다 */
@@ -71,18 +74,22 @@ export function WorkerTray({ player, yields, place }: Props) {
     e.preventDefault()
     ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
     setDrag({ cityId, x: e.clientX, y: e.clientY, pointerId: e.pointerId })
+    // 일꾼을 잡고 있는 동안 올릴 수 있는 타일에 하얀 테두리 (사용자 요청)
+    showTargets(place.targets?.(cityId) ?? null, '#ffffff')
   }
   const move = (e: React.PointerEvent) => {
     if (!drag || e.pointerId !== drag.pointerId) return
     setDrag({ ...drag, x: e.clientX, y: e.clientY })
     lightScout(scoutAt(e.clientX, e.clientY))
     const t = tileAt(e.clientX, e.clientY)
-    hoverTile(t && t.playerId === player.id && t.cityId === drag.cityId ? t : null)
+    const ok = t && t.playerId === player.id && t.cityId === drag.cityId && (!place?.targets || place.targets(drag.cityId).some((x) => x.tileId === t.tileId))
+    hoverTile(ok ? t : null)
   }
   const end = (e: React.PointerEvent) => {
     if (!drag || e.pointerId !== drag.pointerId) return
     const sc = scoutAt(e.clientX, e.clientY)
     lightScout(null)
+    showTargets(null)
     if (sc) {
       hoverTile(null)
       setDrag(null)
@@ -103,6 +110,7 @@ export function WorkerTray({ player, yields, place }: Props) {
   }
   const cancel = () => {
     lightScout(null)
+    showTargets(null)
     hoverTile(null)
     setDrag(null)
   }
@@ -138,8 +146,6 @@ export function WorkerTray({ player, yields, place }: Props) {
           <section
             key={c.id}
             className="tray-city"
-            // 3D 지도: 이 도시 타일 옆 빈 칸에 일꾼 무리로 선다 (장면이 매 프레임 자리를 옮긴다)
-            ref={floating ? (el) => setWorkerAnchor(`${player.id}:${c.id}`, el) : undefined}
           >
             {/* 행복(인구 상한) 칩은 뺐다 (사용자 요청). 선전포고에 묶인 일꾼만 위에 */}
             {floating && c.id === player.cities[0].id && busy && <div className="tray-top">{busy}</div>}
@@ -237,5 +243,5 @@ export function WorkerTray({ player, yields, place }: Props) {
         )}
     </aside>
   )
-  return floating ? createPortal(tray, document.body) : tray
+  return floating ? createPortal(tray, tokenDock()) : tray
 }

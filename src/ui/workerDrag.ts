@@ -15,6 +15,8 @@ export interface TileFinder {
   at: (x: number, y: number) => TileTarget | null
   /** 끌고 있는 토큰이 놓일 타일을 밝힌다 (null = 끄기) */
   hover?: (t: TileTarget | null) => void
+  /** 토큰을 집는 동안 올릴 수 있는 타일들의 테두리를 켠다 (null = 끄기) */
+  targets?: (list: TileTarget[] | null, color?: string) => void
 }
 
 const finders = new Set<TileFinder>()
@@ -24,6 +26,7 @@ export function addTileFinder(f: TileFinder): () => void {
   finders.add(f)
   return () => {
     f.hover?.(null)
+    f.targets?.(null)
     finders.delete(f)
   }
 }
@@ -39,6 +42,13 @@ export function tileAt(x: number, y: number): TileTarget | null {
   return null
 }
 
+/** 토큰을 집으면 올릴 수 있는 타일 테두리를 켠다 (사용자 요청). 2D 판은 data-drop-tile에 drop-target */
+export function showTargets(list: TileTarget[] | null, color?: string) {
+  for (const f of finders) f.targets?.(list, color)
+  for (const el of document.querySelectorAll('.drop-target')) el.classList.remove('drop-target')
+  for (const t of list ?? []) document.querySelector(`[data-drop-tile][data-player="${t.playerId}"][data-tile="${t.tileId}"]`)?.classList.add('drop-target')
+}
+
 /** 끄는 동안 놓일 타일을 밝힌다 */
 export function hoverTile(t: TileTarget | null) {
   for (const f of finders) f.hover?.(t)
@@ -46,18 +56,25 @@ export function hoverTile(t: TileTarget | null) {
   if (t) document.querySelector(`[data-drop-tile][data-tile="${t.tileId}"]`)?.classList.add('drop-hover')
 }
 
-/**
- * 3D 지도에 모아 세울 도시별 일꾼 무리 (키 = "문명id:도시id").
- * 3D 장면이 매 프레임 이 요소들을 그 도시 타일 옆 빈 칸의 화면 위치로 옮긴다.
- */
-const anchors = new Map<string, HTMLElement>()
-
-export function setWorkerAnchor(key: string, el: HTMLElement | null) {
-  if (el) anchors.set(key, el)
-  else anchors.delete(key)
-}
-
-export const workerAnchors = (): ReadonlyMap<string, HTMLElement> => anchors
-
 // 개발 서버: Playwright가 화면 좌표의 타일을 물어 끌기를 시험한다
 if (import.meta.env.DEV) (window as unknown as { __tileAt: typeof tileAt }).__tileAt = tileAt
+
+/**
+ * 선전포고 차례의 장군 토큰 끌기: 선전포고 창이 목표 타일과 놓았을 때 할 일을 등록하고, 화면의 장군 토큰이 그것을 쓴다.
+ * 토큰을 집으면 목표 타일 테두리가 켜지고, 목표에 놓으면 그 타일을 고른 것과 같다 (사용자 요청).
+ */
+export interface GeneralDrop {
+  targets: TileTarget[]
+  drop: (t: TileTarget) => void
+}
+let generalDrop: GeneralDrop | null = null
+const generalSubs = new Set<() => void>()
+export function setGeneralDrop(g: GeneralDrop | null) {
+  generalDrop = g
+  for (const f of generalSubs) f()
+}
+export const getGeneralDrop = () => generalDrop
+export function subscribeGeneralDrop(f: () => void): () => void {
+  generalSubs.add(f)
+  return () => generalSubs.delete(f)
+}

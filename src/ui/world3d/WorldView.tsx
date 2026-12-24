@@ -9,7 +9,10 @@ import type { TileSpot } from './layout'
 import { PLAYER_COLORS } from './models'
 import type { Territory, TileMark } from './WorldScene'
 import { WorldScene } from './WorldScene'
-import { addTileFinder, setWorkerAnchor } from '../workerDrag'
+import { addTileFinder, getGeneralDrop, hoverTile, showTargets, subscribeGeneralDrop, tileAt } from '../workerDrag'
+import type { TileTarget } from '../workerDrag'
+import { tokenDock } from '../tokenDock'
+import { createPortal } from 'react-dom'
 import { generalTokenImage } from './workerToken'
 import { civEmblem } from '../civEmblems'
 import { Icon, Res } from '../icons'
@@ -51,9 +54,11 @@ export function WorldView({ game, focusId, store }: { game: GameState; focusId: 
     const off = addTileFinder({
       at: (x, y) => {
         const s = w.tileAt(x, y)
-        return s && s.tile.role !== 'city' ? { playerId: s.playerId, cityId: s.cityId, tileId: s.tile.card.id } : null
+        // 도시 타일도 돌려준다 (장군은 도시를 공격할 수 있다. 일꾼은 받는 쪽에서 도시 타일을 거른다)
+        return s ? { playerId: s.playerId, cityId: s.cityId, tileId: s.tile.card.id } : null
       },
       hover: (t) => w.dropHover(t?.playerId ?? null, t?.tileId ?? null),
+      targets: (l, c) => w.showTargets(l, c),
     })
     return () => {
       off()
@@ -121,9 +126,10 @@ export function WorldView({ game, focusId, store }: { game: GameState; focusId: 
       ))}
       {active && <TileYields p={active.player} placed={active.placed} />}
       {(() => {
-        const me = active?.player ?? game.players[focusId]
-        // 내 선전포고 차례: 내 영토에서는 일꾼 무리가 서 있던 자리(수도 옆)에 장군 토큰을 세운다 (사용자 요청)
-        const declaring = !!me && game.phase === 'declare' && game.order[game.turnIdx] === me.id
+        // 내 선전포고 차례: 일꾼 토큰 자리(화면 오른쪽 아래)에 장군 토큰을 세운다 (사용자 요청). 목표 상대의 판을 보고 있어도 나는 차례 주인
+        const owner = game.players[focusId]
+        const declaring = !!owner && game.phase === 'declare' && game.order[game.turnIdx] === owner.id
+        const me = declaring ? owner : (active?.player ?? owner)
         const other = viewing !== null ? game.players[viewing] : declaring ? me : undefined
         return other && <MyGenerals me={me} other={other} declaring={declaring} />
       })()}
@@ -206,6 +212,40 @@ function MyGenerals({ me, other, declaring = false }: { me: Player | undefined; 
   const [url, setUrl] = useState<string | null>(null)
   // 선전포고 차례에는 남은 장군(일꾼으로 쓴 장군 제외)을 내 영토에도 세운다
   const count = me ? (declaring ? me.generals - me.generalWorkers : me.generals) : 0
+  // 선전포고 차례: 장군 토큰을 끌어 목표 타일에 놓는다 (집으면 목표 테두리가 켜짐)
+  const gd = useSyncExternalStore(subscribeGeneralDrop, getGeneralDrop)
+  const live = declaring && !!gd
+  const [drag, setDrag] = useState<{ x: number; y: number; pointerId: number } | null>(null)
+  const same = (a: TileTarget, b: TileTarget) => a.playerId === b.playerId && a.tileId === b.tileId
+  const hit = (x: number, y: number) => {
+    const t = tileAt(x, y)
+    return t && gd?.targets.find((g) => same(g, t))
+  }
+  const start = (e: React.PointerEvent) => {
+    if (!live || e.button !== 0) return
+    e.preventDefault()
+    ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+    setDrag({ x: e.clientX, y: e.clientY, pointerId: e.pointerId })
+    showTargets(gd!.targets)
+  }
+  const move = (e: React.PointerEvent) => {
+    if (!drag || e.pointerId !== drag.pointerId) return
+    setDrag({ ...drag, x: e.clientX, y: e.clientY })
+    hoverTile(hit(e.clientX, e.clientY) ?? null)
+  }
+  const end = (e: React.PointerEvent) => {
+    if (!drag || e.pointerId !== drag.pointerId) return
+    const t = hit(e.clientX, e.clientY)
+    hoverTile(null)
+    showTargets(null)
+    setDrag(null)
+    if (t) gd?.drop(t)
+  }
+  const cancel = () => {
+    hoverTile(null)
+    showTargets(null)
+    setDrag(null)
+  }
   const show = !!me && !!other && (other.id !== me.id || declaring) && other.cities.length > 0 && count > 0
   useEffect(() => {
     if (!show) return
@@ -218,20 +258,28 @@ function MyGenerals({ me, other, declaring = false }: { me: Player | undefined; 
     }
   }, [show, color])
   if (!show) return null
-  const key = `${other.id}:${other.cities[0].id}`
-  return (
-    <div className="worker-tray floating">
-      <section className="tray-city general-group" ref={(el) => setWorkerAnchor(key, el)}>
+  return createPortal(
+    <div className="worker-tray floating generals">
+      <section className="tray-city general-group">
         <div className="tray-head" title="내가 가진 위대한 장군 (선전포고에 씁니다)">
           <Icon name="general" size={18} /> 내 장군 <b>{count}</b>
         </div>
         <div className="tray-tokens">
-          {Array.from({ length: count }, (_, i) =>
-            url ? <img key={i} className="worker3d general3d" src={url} width={62} height={62} alt="" draggable={false} /> : <Icon key={i} name="general" size={36} />,
-          )}
+          {Array.from({ length: count }, (_, i) => {
+            const img = url ? <img className="worker3d general3d" src={url} width={62} height={62} alt="" draggable={false} /> : <Icon name="general" size={36} />
+            return live ? (
+              <button key={i} className="token free general-token" onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={cancel} title="끌어서 선전포고할 타일에 놓으세요">
+                {img}
+              </button>
+            ) : (
+              <span key={i}>{img}</span>
+            )
+          })}
         </div>
+        {drag && url && createPortal(<div className="token-ghost general-ghost" style={{ left: drag.x, top: drag.y }}><img src={url} width={72} height={72} alt="" /></div>, document.body)}
       </section>
-    </div>
+    </div>,
+    tokenDock(),
   )
 }
 

@@ -9,6 +9,7 @@ import { Help } from '../prefs'
 import { ConfirmButton } from '../ConfirmButton'
 import type { PanelProps } from './types'
 import { useTurnNext } from '../turnNav'
+import { setGeneralDrop } from '../workerDrag'
 
 /** 지형 + 자원·자연경관·사적지 (같은 지형 타일을 구분할 수 있게) */
 function tileName(card: TileCard): string {
@@ -49,6 +50,24 @@ export function DeclarePanel({ game, player, dispatch }: PanelProps) {
   const inGroup = (t: DeclTarget) => (group === 'retake' ? t.kind === 'retake' : t.kind !== 'retake' && t.defenderId === group)
   const boardOwner = group === 'retake' ? player : game.players[group]
   const findTarget = (cityId: number, tileId: number) => targets.find((t) => inGroup(t) && t.cityId === cityId && t.tileId === tileId)
+
+  // 3D 화면: 장군 토큰을 집으면 목표 타일 테두리가 켜지고, 목표에 놓으면 그 타일을 고른 것과 같다
+  const dropRef = useRef<(t: { playerId: number; cityId: number; tileId: number }) => void>(() => {})
+  dropRef.current = (t) => {
+    const d = targets.find((x) => (x.kind === 'retake' ? player.id : x.defenderId) === t.playerId && x.cityId === t.cityId && x.tileId === t.tileId)
+    if (!d) return
+    setGroup(d.kind === 'retake' ? 'retake' : d.defenderId)
+    setSel(d)
+  }
+  const targetKey = targets.map((t) => `${t.kind}:${t.defenderId}:${t.cityId}:${t.tileId}`).join(',')
+  useEffect(() => {
+    setGeneralDrop({
+      targets: targets.map((t) => ({ playerId: t.kind === 'retake' ? player.id : t.defenderId, cityId: t.cityId, tileId: t.tileId })),
+      drop: (t) => dropRef.current(t),
+    })
+    return () => setGeneralDrop(null)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [targetKey, player.id])
 
   // 3D 화면 오른쪽 아래 "다음" 화살표: 선전포고 없이 차례 끝내기
   useTurnNext({ label: '차례 끝내기', warn: '선전포고가 가능합니다! 정말 종료하시겠습니까?', run: () => dispatch({ type: 'endTurn' }) })

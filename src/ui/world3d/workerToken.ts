@@ -1,7 +1,6 @@
 import * as THREE from 'three'
 import { part, partLoaded } from './parts'
-import type { TileCard } from '../../engine'
-import { unitsModel, WORKER_COLOR } from './models'
+import { WORKER_COLOR } from './models'
 
 let shot: Promise<string> | null = null
 const generals = new Map<string, Promise<string>>()
@@ -28,26 +27,31 @@ function snap(build: (scene: THREE.Scene) => void, camY: number, camZ: number, l
   return url
 }
 
-/** 장군 토큰 그림: 지도에서 장군을 나타내는 깃발 모형을 내 문명 색으로 한 번 찍은 투명 PNG */
+/**
+ * 장군 토큰 그림: 말 탄 장군 1기 3D 모형(VARCO, `general`)을 내 문명 색 원판 위에 세워 한 번 찍은 투명 PNG (사용자 요청: 일꾼 토큰처럼).
+ * 문명 색마다 한 번만 찍어 나눠 쓴다.
+ */
 export function generalTokenImage(color: string): Promise<string> {
   let p = generals.get(color)
   if (!p) {
-    p = Promise.resolve().then(() =>
-      snap(
+    p = partLoaded('general').then(() => {
+      const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.52, 0.06, 40), new THREE.MeshStandardMaterial({ color, roughness: 0.6 }))
+      const url = snap(
         (scene) => {
-          const g = unitsModel({ terrains: ['평지'] } as unknown as TileCard, undefined, color)
-          g.position.set(0, 0, 0)
-          const wrap = new THREE.Group()
-          wrap.add(g)
-          wrap.scale.setScalar(1.75)
-          wrap.position.y = -0.28 * 1.75 // 타일 바닥판 높이만큼 내린다
-          scene.add(wrap)
+          disc.position.y = 0.03
+          scene.add(disc)
+          const g = part('general', 1)
+          g.position.y = 0.06
+          scene.add(g)
         },
-        1.3,
-        2.4,
-        0.5,
-      ),
-    )
+        1.55,
+        2.25,
+        0.42,
+      )
+      disc.geometry.dispose()
+      disc.material.dispose()
+      return url
+    })
     generals.set(color, p)
   }
   return p

@@ -3,13 +3,11 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { Declaration, Player } from '../../engine'
 import { CELL, playerSpots, spotsCenter, worldSpots } from './layout'
 import type { LayoutMode } from './layout'
-import { workerAnchors } from '../workerDrag'
 import type { TileSpot } from './layout'
 import { PLAYER_COLORS, cityModel, developTech, developedModel, dimModel, frameModel, showDeveloped, terrainModel, unitsModel, WORKER_COLOR } from './models'
 import { thud } from './thud'
 
 /** 도시 타일 옆 빈 칸 후보 (앞쪽 대각선부터) */
-const BESIDE: [number, number][] = [[1, 1], [-1, 1], [1, -1], [-1, -1], [2, 0], [-2, 0], [0, 2], [0, -2], [2, 1], [-2, 1], [2, -1], [-2, -1], [1, 2], [-1, 2], [1, -2], [-1, -2]]
 
 /** 휴대폰(좁은 화면)은 추가 타일을 아래로 이어 붙이고, 컴퓨터는 원형으로 사방에 고르게 붙인다 (사용자 요청) */
 const layoutMode = (): LayoutMode => (typeof window !== 'undefined' && window.matchMedia?.('(max-width: 760px)').matches ? 'rows' : 'ring')
@@ -550,38 +548,6 @@ export class WorldScene {
     }
   }
 
-  /** 도시 타일 옆의 빈 칸 (일꾼 무리를 세울 자리). 대각선 이웃부터, 없으면 더 멀리 */
-  private besideCity(s: TileSpot): { x: number; z: number } {
-    const taken = (x: number, z: number) => this.spots.some((o) => Math.abs(o.x - x) < 0.2 && Math.abs(o.z - z) < 0.2)
-    for (const [dx, dz] of BESIDE) {
-      const x = s.x + dx * CELL
-      const z = s.z + dz * CELL
-      if (!taken(x, z)) return { x, z }
-    }
-    return { x: s.x + 1.5 * CELL, z: s.z + 1.5 * CELL }
-  }
-
-  /** 일꾼 무리(토큰)를 그 도시 타일 옆 빈 칸 위로 옮긴다 */
-  private placeWorkers() {
-    const anchors = workerAnchors()
-    if (!anchors.size) return
-    const v = new THREE.Vector3()
-    const r = this.renderer.domElement.getBoundingClientRect()
-    for (const [key, el] of anchors) {
-      const s = this.spots.find((x) => `${x.playerId}:${x.cityId}` === key && x.tile.role === 'city')
-      if (!s) continue // 이 장면에 없는 도시 (다른 장면이 옮긴다)
-      const at = this.besideCity(s)
-      v.set(at.x, 0.3, at.z + CELL * 0.22)
-      v.project(this.camera)
-      const off = v.z > 1 || Math.abs(v.x) > 1.2 || Math.abs(v.y) > 1.2
-      el.style.visibility = off ? 'hidden' : 'visible'
-      // 화면 밖으로 삐져나가지 않게 가로 위치를 화면 안으로 당긴다
-      const half = el.offsetWidth / 2 + 4
-      const x = Math.min(Math.max(r.left + ((v.x + 1) / 2) * r.width, half), window.innerWidth - half)
-      el.style.transform = `translate(${x}px, ${r.top + ((1 - v.y) / 2) * r.height}px) translate(-50%, -100%)`
-    }
-  }
-
   /** 타일별 산출 배지를 타일 위 화면 좌표로 옮긴다 (가까이 볼수록 크게) */
   private placeYields() {
     if (!this.tileLabels.size) return
@@ -611,7 +577,6 @@ export class WorldScene {
 
   /** 도시 이름표를 도시 위 화면 좌표로 옮긴다 */
   private placeLabels() {
-    this.placeWorkers()
     this.placeYields()
     if (!this.cityLabels.size) return
     const v = new THREE.Vector3()
@@ -648,6 +613,24 @@ export class WorldScene {
     const r = el.getBoundingClientRect()
     this.pointer.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1)
     return this.pick()
+  }
+
+  /** 토큰을 집는 동안 올릴 수 있는 타일들의 테두리를 켠다 (null = 끄기) */
+  private targetFrames: { group: THREE.Group; frame: THREE.Object3D }[] = []
+  showTargets(list: { playerId: number; tileId: number }[] | null, color = '#7df9ff') {
+    for (const { group, frame } of this.targetFrames) {
+      group.remove(frame)
+      disposeObj(frame)
+    }
+    this.targetFrames = []
+    for (const t of list ?? []) {
+      const o = this.tiles.get(t.tileId)
+      if (!o) continue
+      const frame = frameModel(color, 0.06)
+      frame.position.y += 0.01
+      o.group.add(frame)
+      this.targetFrames.push({ group: o.group, frame })
+    }
   }
 
   /** 끌고 있는 일꾼 토큰이 놓일 타일을 들어 올려 보인다 */

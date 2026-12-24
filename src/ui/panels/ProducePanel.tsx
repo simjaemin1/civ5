@@ -34,14 +34,15 @@ export function ProducePanel({ game, player, dispatch }: PanelProps) {
   // 3D: 생산도 왼쪽 창이 스르륵 나와 그 안에서 고른다 (사용자 요청). 생산을 끝내면 들어간 뒤 넘어간다
   const [slid, setSlid] = useState(false)
   const [leaving, setLeaving] = useState(false)
+  // 연구 창이 다 들어간 뒤에 나온다 (바로 같은 자리에 열리면 연구 창이 안 들어간 것처럼 보인다)
   useEffect(() => {
-    const id = requestAnimationFrame(() => setSlid(true))
-    return () => cancelAnimationFrame(id)
+    const id = setTimeout(() => setSlid(true), 220)
+    return () => clearTimeout(id)
   }, [])
   const leave = (f: () => void) => {
     if (!floating) return f()
     setLeaving(true)
-    setTimeout(f, 320)
+    setTimeout(f, 170)
   }
 
   const upgrades = player.military
@@ -169,7 +170,7 @@ export function ProducePanel({ game, player, dispatch }: PanelProps) {
             const can = !mustPolicy && h >= min
             return (
               <button key={w.id} type="button" className={`tech-chip prod-chip wonder ${can ? 'available' : 'off'}`} disabled={!can} onClick={() => setAsk({ cityId: city.id, wonder: { id: w.id, name: w.name, h } })}>
-                <Crop src={cardImage('wonder', w.id)} kind="wonder" size={68} alt={w.name} />
+                <Crop src={cardImage('wonder', w.id)} kind="wonder" size={92} alt={w.name} />
                 <span className="tech-chip-name">{w.name}</span>
                 <span className="tech-chip-cost">🏛 불가사의</span>
                 {tip([
@@ -194,7 +195,7 @@ export function ProducePanel({ game, player, dispatch }: PanelProps) {
               const ability = cardText({ defId: r.def.id, unique: r.unique }, false).replace(`${st.name} `, '')
               return (
                 <button key={`${r.def.id}:${r.unique ?? ''}`} type="button" className={`tech-chip prod-chip ${mustPolicy ? 'off' : 'available'}`} disabled={mustPolicy} onClick={() => setAsk({ cityId: city.id, unit: { defId: r.def.id, unique: r.unique, name, cost: r.cost, full } })}>
-                  <Crop src={unitImage(catalogCard(r.def.id, r.unique))} kind="unit" size={68} alt={name} />
+                  <Crop src={unitImage(catalogCard(r.def.id, r.unique))} kind="unit" size={92} alt={name} />
                   <span className="tech-chip-name">{name}</span>
                   {r.unique && <span className="tech-chip-cost">고유 유닛 {game.uniqueSupply[r.unique]?.length ?? 0}/3</span>}
                   {tip([
