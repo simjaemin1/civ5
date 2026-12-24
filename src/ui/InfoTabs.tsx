@@ -4,7 +4,6 @@ import { ArrowLayer } from './ArrowLayer'
 import type { Arrow } from './ArrowLayer'
 import { POLICIES, prereqsMet, CIVS, MILITARY_CARDS, TECHS, WONDER_CARDS, civById } from '../engine'
 import { TechCard } from './cards/TechCard'
-import { PolicyCard } from './cards/PolicyCard'
 import { UnitCard } from './cards/UnitCard'
 import { catalogCard } from './cards/unitImage'
 import { WonderCard } from './cards/WonderCard'
@@ -12,6 +11,21 @@ import { ICON, josa } from './format'
 import { civEmblem } from './civEmblems'
 import { markRounds } from './recentLog'
 import { rowOf } from './techRows'
+import { HoverTip } from './HoverTip'
+import { Crop } from './cards/cardCrop'
+import { cardImage } from './cards/cardImages'
+
+/** 정책 창 도움말: 언제 고르면 좋은지 (규칙이 아니라 고르는 요령, 사용자 요청) */
+const POLICY_WHEN: Record<PolicyId, string> = {
+  tradition: '기근이 걱정되는 차례에 식량 정산을 건너뛰고 싶을 때, 또는 남는 일꾼 3개를 문화 2로 바꾸고 싶을 때',
+  aesthetics: '문화가 조금 모자라 새 타일이나 문화 점수가 1 아쉬울 때. 다른 효과가 필요 없을 때 무난한 선택',
+  despotism: '전쟁을 준비할 때: 위대한 장군이 필요하거나 일꾼을 쓰지 않고 선전포고하고 싶을 때',
+  regime: '행복에 여유가 있어 일꾼을 한 번에 크게 늘리고 싶을 때 (행복을 넘는 일꾼은 버려지니 한도를 먼저 확인)',
+  liberty: '식량이 모자란 배치(망치·금·과학 타일에 일꾼을 몰기)를 이어 가야 할 때, 일꾼을 잃지 않으려고',
+  rationalism: '과학이 급할 때: 중요한 기술이나 비싼 다음 열 기술을 빨리 가고 싶을 때. 오래 둘수록 이득',
+  equality: '문화가 많이 쌓였을 때(3 이상) 관광으로 바꿔 관광을 노릴 때',
+  diplomacy: '행복이 모자라 인구가 막히거나(행복 부족) 일꾼을 더 두고 싶을 때',
+}
 
 const TECH_GAP = 6
 /** 기술 카드 높이 / 폭 (카드 그림 309×444), 카드 줄 수, 맨 위 과학 비용 줄 높이 (화면에 맞출 때 쓴다) */
@@ -185,12 +199,29 @@ function TabContent({ game, viewer, tab }: { game: GameState; viewer: number; ta
       )}
       {tab === 'policy' && (
         <div>
-          <div className="cardgrid">
+          {/* 기호와 이름만, 기호에 마우스를 올리면 규칙 글. 아래에 언제 고르면 좋은지 (사용자 요청) */}
+          <div className="policy-icons">
             {(Object.keys(POLICIES) as PolicyId[]).map((id) => (
-              <PolicyCard key={id} policy={id} width={170} active={me.policy === id} />
+              <div key={id} className={`policy-icon${me.policy === id ? ' active' : ''}`}>
+                <HoverTip
+                  tip={
+                    <>
+                      <b>{POLICIES[id].name} 정책</b>
+                      <span>· {POLICIES[id].desc}</span>
+                    </>
+                  }
+                >
+                  <Crop src={cardImage('policy', id)} id={id} kind="policy" size={84} alt={`${POLICIES[id].name} 정책`} />
+                </HoverTip>
+                <b className="policy-icon-name">
+                  {POLICIES[id].name}
+                  {me.policy === id && <small className="policy-now-badge">시행 중</small>}
+                </b>
+                <small className="policy-when">💡 {POLICY_WHEN[id]}</small>
+              </div>
             ))}
           </div>
-          <p className="muted">정책은 하나만 시행합니다. 주황 테두리가 내가 지금 시행 중인 정책입니다. 카드를 누르면 크게 보입니다.</p>
+          <p className="muted">정책은 하나만 시행합니다. 기호에 마우스를 올리면(휴대폰은 누르면) 효과가 보입니다.</p>
         </div>
       )}
       {tab === 'card' && (
