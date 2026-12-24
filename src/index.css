@@ -1609,3 +1609,11 @@ img.res-mark { width: 20px; height: 15px; object-fit: contain; }
 .policy-icon-name { font-size: 17px; display: flex; align-items: center; gap: 6px; }
 .policy-now-badge { background: #2e7d32; color: #fff; font-size: 11px; padding: 1px 6px; border-radius: 8px; }
 .policy-when { font-size: 13px; line-height: 1.35; color: #5a4526; text-align: center; }
+
+/* "다음" 화살표와 토큰 모음: 화면 끝이 아니라 오른쪽 현황판(폭 330 + 여백 8) 왼쪽 가장자리의 아래 = 고정 자리 (사용자 결정: 현황판·최근 기록을 가리지 않게) */
+@media (min-width: 761px) {
+  .world-mode .world-step.next { right: 350px; }
+  #token-dock { right: 350px; }
+  .world-mode.map-only .world-step.next { right: 16px; }
+  body.build-full #token-dock { right: 16px; }
+}
