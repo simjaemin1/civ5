@@ -138,7 +138,7 @@ export function WonderRace({ game, viewer }: { game: GameState; viewer: number }
   )
 }
 
-/** 오른쪽 "최근 기록": 생산과 불가사의 투자는 그대로, 인구·행복·문화는 바뀐 경우만 "3→4"로 보여 준다 (나머지는 아래 로그 칸에 모두 있다) */
+/** 오른쪽 "최근 기록": 기술 연구·생산·불가사의 투자·완성만 (현황판에 보이는 인구·행복·문화 변화는 빼고, 나머지는 아래 로그 칸에) */
 export function RecentLog({ game, lines = 12 }: { game: GameState; lines?: number }) {
   const rows = recentSummary(game.log).slice(-lines).reverse()
   // 불가사의는 라운드 끝 정산에서 완성되므로, 그 라운드와 바로 다음 라운드 동안 맨 위에 따로 띄운다
