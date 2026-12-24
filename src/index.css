@@ -1522,6 +1522,18 @@ img.res-mark { width: 20px; height: 15px; object-fit: contain; }
 .techweb-node.available.glow { box-shadow: 0 0 0 2px #ffb84d88, 0 0 10px #ffa52c99; }
 .techweb-node.locked { opacity: 0.62; filter: saturate(0.55); }
 .techweb-node.key .techweb-name { color: #8a5a00; }
+.techweb-node.k-pol, .techweb-node.k-gen, .techweb-node.k-key { border-width: 3px; }
+.techweb-node.k-pol { border-color: #8b45d6; }
+.techweb-node.k-gen { border-color: #d8342c; }
+.techweb-node.k-pol.k-gen { border-color: #d8342c #8b45d6 #8b45d6 #d8342c; }
+.techweb-node.k-key { border-color: #e8b419; }
+/* 종류 테두리가 있는 칸은 연구할 수 있음(주황 테두리)을 바깥 빛으로 보인다 */
+.techweb-node.available:is(.k-pol, .k-gen, .k-key) { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #e08a1e; }
+.techweb-legend { display: inline-flex; gap: 8px; font-size: 13px; font-weight: 700; }
+.techweb-legend .lg { padding: 1px 10px; border-radius: 999px; border: 3px solid; background: #fbf3df; }
+.techweb-legend .pol { border-color: #8b45d6; }
+.techweb-legend .gen { border-color: #d8342c; }
+.techweb-legend .key { border-color: #e8b419; }
 .techweb-node.dim { opacity: 0.18; filter: grayscale(0.9); }
 .techweb-node.hit { opacity: 1; filter: none; box-shadow: 0 0 0 3px #ffd84d, 0 0 16px #ffcf33; animation: web-hit 1.2s ease-in-out infinite; }
 @keyframes web-hit { 50% { box-shadow: 0 0 0 4px #ffe680, 0 0 24px #ffd84d; } }
@@ -1587,6 +1599,12 @@ img.res-mark { width: 20px; height: 15px; object-fit: contain; }
 .bs-name { font-size: 13px; font-weight: 800; color: #fff; text-shadow: 0 1px 3px #000; white-space: nowrap; }
 .bs-stats { font-size: 12px; color: #ffe9c0; text-shadow: 0 1px 2px #000; }
 .bs-remove { position: absolute; left: -6px; top: -6px; width: 22px; height: 22px; padding: 0; border-radius: 50%; font-size: 12px; line-height: 1; background: rgba(40, 20, 10, 0.85); color: #fff; border: 1px solid #c9a24a; }
+.bs-unit { touch-action: none; cursor: grab; }
+.bs-unit.dragging { opacity: 0.35; }
+.bs-hand-card { touch-action: none; cursor: grab; }
+.bs-ghost { position: fixed; z-index: 40; pointer-events: none; transform: translate(-50%, -75%); filter: drop-shadow(4px 8px 6px rgba(0, 0, 0, 0.6)); }
+.bs-ghost img { display: block; height: 118px; max-width: 160px; object-fit: contain; }
+.bs-ghost.remove { opacity: 0.45; filter: grayscale(0.7); }
 .bs-hand { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 8px 12px; border-radius: 14px; background: rgba(0, 0, 0, 0.35); max-width: calc(100vw - 260px); }
 .bs-hand-card { display: flex; flex-direction: column; align-items: center; }
 .bs-hand-card small { font-size: 12px; color: #ffd98a; font-weight: 800; }
@@ -1621,3 +1639,7 @@ img.res-mark { width: 20px; height: 15px; object-fit: contain; }
   .world-mode.map-only .world-step.next { right: 16px; }
   body.build-full #token-dock { right: 16px; }
 }
+
+/* 연구 창: 과학이 모자랄 때 "과학 2 부족!"을 크고 붉게 */
+.confirm-bar.lack { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #ffe3de; border-color: #e0604a; }
+.confirm-bar.lack span { font-size: 22px; font-weight: 900; color: #c0281a; }

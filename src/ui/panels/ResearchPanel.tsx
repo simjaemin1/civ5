@@ -71,7 +71,7 @@ export function ResearchPanel({ game, player, dispatch }: PanelProps) {
   const pool = turn.yields.science + foodConv + hammerConv
   const maxPool = maxSciencePool(player)
   // 카드를 눌렀을 때의 안내: 과학이 모자라거나 남을 때. 식량·망치는 사용자가 위에서 직접 고른다 (자동으로 바꾸지 않는다)
-  const [pending, setPending] = useState<{ techId: string; text: string; canRun: boolean } | null>(null)
+  const [pending, setPending] = useState<{ techId: string; text: string; canRun: boolean; lack?: boolean } | null>(null)
   const taken = game.roundTechPicks.filter((id) => !player.techs.includes(id) && !player.techs.includes('education')).map((id) => TECHS.find((t) => t.id === id)?.name ?? id)
   const run = (techId: string) => {
     setPending(null)
@@ -81,8 +81,8 @@ export function ResearchPanel({ game, player, dispatch }: PanelProps) {
   const pick = (techId: string, cost: number) => {
     const name = TECHS.find((t) => t.id === techId)?.name ?? techId
     if (pool < cost) {
-      const lack = String(cost - pool)
-      setPending({ techId, canRun: false, text: `${name}: 과학 ${josa(lack, '이', '가')} 부족합니다. 위에서 ${josa(conv, '을', '를')} 과학으로 바꾼 뒤 다시 누르세요.` })
+      // 짧고 눈에 띄게 (사용자 요청): "과학 2 부족!"
+      setPending({ techId, canRun: false, lack: true, text: `과학 ${cost - pool} 부족!` })
       return
     }
     // 필요 이상 바꾸면 남은 과학과 함께 그 식량·망치도 사라진다
@@ -161,7 +161,7 @@ export function ResearchPanel({ game, player, dispatch }: PanelProps) {
       )}
       {!floating && convTable}
       {pending && (
-        <div className="confirm-bar">
+        <div className={`confirm-bar${pending.lack ? ' lack' : ''}`}>
           <span>{pending.text}</span>
           {pending.canRun && <button onClick={() => run(pending.techId)}>그대로 연구</button>}
           <button onClick={() => setPending(null)}>닫기</button>
