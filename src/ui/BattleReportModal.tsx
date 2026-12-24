@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import type { BattleReport, BattleUnitReport, GameState } from '../engine'
-import { civById } from '../engine'
+import { cardStats, civById } from '../engine'
 import { UnitCard } from './cards/UnitCard'
+import { Crop } from './cards/cardCrop'
+import { unitImage } from './cards/unitImage'
+import { unitArt } from './units/unitArt'
+import { FIELD_H, FIELD_W, H, SKEW, W, centerOf, enemyAt, mineAt } from './battleField'
 import { playSound } from './sounds'
 import { usePrefs } from './prefsStore'
 
@@ -122,6 +126,103 @@ function stepsOf(report: BattleReport): Step[] {
   })
 }
 
+/**
+ * 3D 화면의 전투 결과 장면 (사용자 요청): 전투 배치 창처럼 평행사변형 칸 위에 부대 모형이 서서 맞붙는다.
+ * 아래(보는 사람)는 오른쪽 위를 바라보는 뒷모습, 위(상대)는 왼쪽 아래를 바라보는 앞모습. 공격마다 공격한 부대가 상대 쪽으로 돌진하고,
+ * 맞은 부대는 흔들리며 대미지 숫자가 솟는다. 체력은 칸 위 막대로 줄어들고, 끝나면 파괴된 부대는 흐려지며 💥.
+ */
+function Scene3D({
+  report,
+  topId,
+  bottomId,
+  liveOf,
+  current,
+  done,
+  names,
+}: {
+  report: BattleReport
+  topId: number
+  bottomId: number
+  liveOf: (pid: number, slot: number) => Live
+  current: Step | null
+  done: boolean
+  names: Record<number, string>
+}) {
+  const unitAt = (pid: number, slot: number) => report.units.find((u) => u.owner === pid && u.slot === slot) ?? null
+  const posOf = (pid: number, slot: number) => (pid === bottomId ? mineAt(slot - 1) : enemyAt(slot))
+  const now = done ? null : current
+  const tile = (pid: number, slot: number) => {
+    const u = unitAt(pid, slot)
+    const at = posOf(pid, slot)
+    const live = liveOf(pid, slot)
+    const mine = pid === bottomId
+    const st = u ? cardStats(u.inst) : null
+    const left = u ? Math.max(0, u.hp - live.dmg) : 0
+    const dead = !!u && done && u.destroyed
+    const doomed = !!u && !done && live.dmg >= u.hp
+    const art = u ? unitArt(u.inst, !mine) : undefined
+    return (
+      <div
+        key={`${pid}:${slot}`}
+        className={`bs-tile br-tile ${mine ? 'mine' : 'foe'}${live.attacking ? ' attacking' : ''}${live.hit ? ' hit' : ''}`}
+        style={{ left: at.x, top: at.y, width: W, height: H, transform: `skewX(${SKEW}deg)` }}
+      >
+        <span className="bs-label">{slot}번</span>
+        {u && st && (
+          <span
+            key={live.hit ? `h${live.dmg}` : 'u'}
+            className={`bs-unit br-unit${dead ? ' dead' : ''}${doomed ? ' doomed' : ''}${live.attacking ? (mine ? ' lunge-up' : ' lunge-down') : ''}${live.hit ? ' shake' : ''}`}
+            style={{ transform: `skewX(${-SKEW}deg)` }}
+          >
+            {art ? <img className="bs-model" src={art} alt={st.name} draggable={false} /> : <Crop src={unitImage(u.inst)} kind="unit" size={78} alt={st.name} />}
+            <span className="bs-name">
+              {dead ? '💥 ' : ''}
+              {st.name}
+            </span>
+            <span className="br-hp" title={`체력 ${left}/${u.hp}`}>
+              {Array.from({ length: u.hp }, (_, i) => (
+                <i key={i} className={i < left ? 'on' : ''} />
+              ))}
+            </span>
+            {live.hit > 0 && <span className="br-pop">−{live.hit}</span>}
+          </span>
+        )}
+      </div>
+    )
+  }
+  const line = now
+    ? (() => {
+        const a = centerOf(posOf(now.from.pid, now.from.slot))
+        const b = centerOf(posOf(now.to.pid, now.to.slot))
+        return { a, b, mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } }
+      })()
+    : null
+  return (
+    <div className="bs-field br-field" style={{ width: FIELD_W, height: FIELD_H }}>
+      <span className="br-side br-side-top">▲ {names[topId]}</span>
+      <span className="br-side br-side-bottom">▼ {names[bottomId]}</span>
+      {[4, 3, 2, 1].map((j) => tile(topId, j))}
+      {[1, 2, 3, 4].map((i) => tile(bottomId, i))}
+      {line && now && (
+        <>
+          <svg className="bs-arrows br-arrow" width={FIELD_W} height={FIELD_H} aria-hidden="true">
+            <defs>
+              <marker id="br-head" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M0,0 L10,5 L0,10 z" fill="#ff5a3c" />
+              </marker>
+            </defs>
+            <line x1={line.a.x} y1={line.a.y - 30} x2={line.b.x} y2={line.b.y - 30} markerEnd="url(#br-head)" />
+          </svg>
+          <span className="br-dmg" style={{ left: line.mid.x, top: line.mid.y - 30 }}>
+            −{now.power}
+            {now.counter ? ` · 반격 −${now.counter}` : ''}
+          </span>
+        </>
+      )}
+    </div>
+  )
+}
+
 /** 전투가 끝나면 한 번 띄우는 전투 장면. 확인을 눌러야 다음으로 넘어간다. */
 /**
  * lossSound: 내 전투일 때만 true. 재생이 끝났을 때 아래쪽(내) 카드가 파괴되었으면 파괴 효과음을 낸다 (관전 중에는 소리 없음).
@@ -154,6 +255,8 @@ export function BattleReportModal({ game, report, viewerId, onClose, lossSound =
   }, [run, step, steps.length])
   const done = step >= steps.length
   const { prefs } = usePrefs()
+  // 3D 화면(휴대폰 제외)은 카드 대신 입체 부대 모형으로 맞붙는 장면
+  const in3d = prefs.view3d && !compact
   const lostMine = lossSound && report.units.some((u) => u.owner === bottomId && u.destroyed)
   const played = useRef(false)
   useEffect(() => {
@@ -185,7 +288,7 @@ export function BattleReportModal({ game, report, viewerId, onClose, lossSound =
   }
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="전투 결과">
-      <div className={`modal${compact ? ' compact' : ''}`}>
+      <div className={`modal${compact ? ' compact' : ''}${in3d ? ' br3d' : ''}`}>
         <h2>
           ⚔ 전투 결과 — {civById(att.civId).name}({ATTACK_TITLE[report.kind]}) vs {civById(def.civId).name}(수비)
         </h2>
@@ -193,6 +296,17 @@ export function BattleReportModal({ game, report, viewerId, onClose, lossSound =
           {kind} · 목표 타일: {report.terrains.length ? report.terrains.join('·') : '?'}
           {report.coastal ? ' (해안 타일 전투)' : ''} · 라운드 {report.round}
         </p>
+          {in3d ? (
+            <Scene3D
+              report={report}
+              topId={topId}
+              bottomId={bottomId}
+              liveOf={liveOf}
+              current={current}
+              done={done}
+              names={{ [topId]: `${civById(game.players[topId].civId).name} (${roleOf(topId)})`, [bottomId]: `${civById(game.players[bottomId].civId).name} (${roleOf(bottomId)})` }}
+            />
+          ) : (
           <div className="scene">
             <div className="side-label">
               {civById(game.players[topId].civId).name} ({roleOf(topId)})
@@ -222,6 +336,7 @@ export function BattleReportModal({ game, report, viewerId, onClose, lossSound =
               {civById(game.players[bottomId].civId).name} ({roleOf(bottomId)})
             </div>
           </div>
+          )}
         {!compact && (
         <div className="row anim-bar">
           {!done && (

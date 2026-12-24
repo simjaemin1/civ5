@@ -9,25 +9,7 @@ import { unitArt } from '../units/unitArt'
 import { cardText } from '../format'
 import { ConfirmButton } from '../ConfirmButton'
 import { plannedAttacks } from '../battleView'
-
-// 자리 그림의 크기와 놓는 자리 (사용자 그림: 평행사변형 4칸이 왼쪽 위 → 오른쪽 아래로 비스듬히, 유닛은 오른쪽 위를 바라봄)
-const W = 156
-const H = 104
-const SKEW = -24
-const STEP_X = 196
-const STEP_Y = 54
-const MINE = { x: 30, y: 230 }
-/** 상대 줄: 내 줄의 오른쪽 위 (유닛이 바라보는 쪽). 내 1번은 상대 4번과 마주 본다 */
-const ENEMY = { x: 190, y: 40 }
-const FIELD_W = MINE.x + 3 * STEP_X + W + 200
-const FIELD_H = MINE.y + 3 * STEP_Y + H + 20
-
-const mineAt = (i: number) => ({ x: MINE.x + i * STEP_X, y: MINE.y + i * STEP_Y })
-/** 상대 j번(1~4)의 자리: 내 1번 맞은편이 상대 4번 */
-const enemyAt = (j: number) => {
-  const k = 4 - j
-  return { x: ENEMY.x + k * STEP_X, y: ENEMY.y + k * STEP_Y }
-}
+import { FIELD_H, FIELD_W, H, SKEW, W, centerOf, enemyAt, mineAt } from '../battleField'
 
 interface Props {
   me: Player
@@ -100,7 +82,7 @@ export function BattleStage(p: Props) {
     const c = inst(uid)
     return c ? plannedAttacks(c, i + 1).map((a) => ({ ...a, from: i })) : []
   })
-  const center = (pt: { x: number; y: number }) => ({ x: pt.x + W / 2, y: pt.y + H / 2 })
+  const center = centerOf
   return createPortal(
     <div className="battle-stage" role="dialog" aria-label="전투 군사 배치">
       <div className="bs-head">
