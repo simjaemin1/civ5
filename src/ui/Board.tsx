@@ -23,6 +23,8 @@ export interface BoardProps {
   /** 있으면 이 함수가 true인 타일만 누를 수 있다 (도시 타일 포함). 선전포고 목표 고르기용 */
   selectable?: (cityId: number, tileId: number) => boolean
   selectedTile?: { cityId: number; tileId: number } | null
+  /** 고를 수 있는 타일을 빨간 테두리로 깜빡인다 (탈환 선전포고: 빼앗긴 내 타일, 사용자 요청) */
+  blinkPick?: boolean
   /** 도시 제목 옆에 붙일 글 (예: 사면 점령 2/4) */
   cityNote?: (city: City) => React.ReactNode
   /** 있으면 도시마다 타일을 끌어다 놓을 수 있다 (문화로 얻은 타일 붙이기) */
@@ -68,7 +70,7 @@ export function Board2D(props: BoardProps) {
   )
 }
 
-function CityBoard({ game, player, city, placed, generalPlaced, onTileClick, isDisabled, selectable, selectedTile, cityNote, onCityDrop }: BoardProps & { city: City }) {
+function CityBoard({ game, player, city, placed, generalPlaced, onTileClick, isDisabled, selectable, selectedTile, cityNote, onCityDrop, blinkPick }: BoardProps & { city: City }) {
   const [over, setOver] = useState(false)
   const badgeOf = (t: City['tiles'][number]): TileBadge => ({
     city: t.role === 'city',
@@ -93,6 +95,7 @@ function CityBoard({ game, player, city, placed, generalPlaced, onTileClick, isD
         selected={selectable ? selectedTile?.cityId === city.id && selectedTile.tileId === t.card.id : badgeOf(t).worker}
         disabled={selectable ? !selectable(city.id, t.card.id) : t.role === 'city' || (isDisabled?.(city.id, t.card.id) ?? false)}
         selectableMark={selectable ? selectable(city.id, t.card.id) : undefined}
+        blink={!!blinkPick && !!selectable?.(city.id, t.card.id) && !(selectedTile?.cityId === city.id && selectedTile.tileId === t.card.id)}
         onClick={onTileClick && (selectable ? selectable(city.id, t.card.id) : t.role !== 'city') ? () => onTileClick(city.id, t.card.id) : undefined}
       />
     )

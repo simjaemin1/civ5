@@ -24,6 +24,8 @@ interface Props {
   hint?: string
   /** 고를 수 있는 타일(true)과 고를 수 없는 타일(false)을 구분해 보여 준다 */
   selectableMark?: boolean
+  /** 빨간 테두리 깜빡임 (탈환할 수 있는 내 타일) */
+  blink?: boolean
 }
 
 /**
@@ -34,8 +36,8 @@ interface Props {
 /** 타일 왼쪽 위 도시·일꾼 토큰 크기 (px) */
 const TOKEN = 38
 
-export function TileView({ card, player, badge, selected, disabled, onClick, hint, selectableMark }: Props) {
-  const mark = selectableMark === undefined ? '' : selectableMark ? ' pickable' : ' unpickable'
+export function TileView({ card, player, badge, selected, disabled, onClick, hint, selectableMark, blink }: Props) {
+  const mark = (selectableMark === undefined ? '' : selectableMark ? ' pickable' : ' unpickable') + (blink ? ' blink-pick' : '')
   const y = tileYield(card, ctxOf(player))
   const res = card.resource ? RESOURCES[card.resource] : undefined
   const wonder = card.wonder ? WONDERS[card.wonder] : undefined

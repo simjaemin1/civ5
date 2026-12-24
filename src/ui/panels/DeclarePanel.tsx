@@ -118,6 +118,7 @@ export function DeclarePanel({ game, player, dispatch }: PanelProps) {
             player={boardOwner}
             selectable={(cityId, tileId) => !!findTarget(cityId, tileId)}
             selectedTile={sel && inGroup(sel) ? sel : null}
+            blinkPick={group === 'retake'}
             onTileClick={(cityId, tileId) => setSel(findTarget(cityId, tileId) ?? null)}
             cityNote={
               group === 'retake'
@@ -144,7 +145,8 @@ export function DeclarePanel({ game, player, dispatch }: PanelProps) {
                   }
             }
           />
-          <small className="muted">밝은 테두리 타일만 고를 수 있습니다. 이미 점령된 타일은 고를 수 없고, 도시 타일은 둘러싼 칸이 모두 점령되고 그 칸에 내 장군이 가장 많을 때(공동 포함)만 고를 수 있습니다.</small>
+          {group === 'retake' && <small className="retake-hint">빨갛게 깜빡이는 빼앗긴 내 타일을 눌러 탈환할 타일을 고르세요.</small>}
+          {group !== 'retake' && <small className="muted">밝은 테두리 타일만 고를 수 있습니다. 이미 점령된 타일은 고를 수 없고, 도시 타일은 둘러싼 칸이 모두 점령되고 그 칸에 내 장군이 가장 많을 때(공동 포함)만 고를 수 있습니다.</small>}
         </div>
         {sel && inGroup(sel) && <TargetCard game={game} me={player} t={sel} onCancel={() => setSel(null)} onDeclare={() => dispatch({ type: 'declareWar', defenderId: sel.defenderId, cityId: sel.cityId, tileId: sel.tileId })} />}
       </div>

@@ -20,7 +20,7 @@ const STAGGER = 0.28
 const CLICK_SLOP = 6
 
 /** 타일 표시 상태: 고를 수 있음(금색), 고름(초록, 살짝 들림), 누를 수 없음(어둡게) */
-export type TileMark = 'selectable' | 'selected' | 'disabled' | null
+export type TileMark = 'selectable' | 'blink' | 'selected' | 'disabled' | null
 
 /** 장면에 넘기는 한 문명의 영토와 표시 */
 export interface Territory {
@@ -362,6 +362,12 @@ export class WorldScene {
     const targeted = t.declarations?.some((d) => (d.kind === 'retake' ? d.attackerId : d.defenderId) === t.player.id && d.cityId === s.cityId && d.tileId === id)
     if (mark === 'selected') o.extras.push(frameModel('#3ddc6a', 0.07))
     else if (mark === 'selectable') o.extras.push(frameModel('#ffd23f', 0.045))
+    else if (mark === 'blink') {
+      // 탈환할 수 있는 빼앗긴 내 타일: 빨간 테두리가 깜빡인다 (step에서 밝기를 바꿈)
+      const f = frameModel('#ff2a1a', 0.075)
+      f.userData.blink = true
+      o.extras.push(f)
+    }
     else if (targeted) o.extras.push(frameModel('#e53935', 0.06))
     if (mark === 'disabled') o.extras.push(dimModel())
     o.liftTo = mark === 'selected' ? 0.12 : 0
@@ -470,6 +476,11 @@ export class WorldScene {
 
   /** 타일 하나의 움직임: 낙하 → 튕김 → 눌렸다 펴짐, 고른 타일 들림, 사라짐, 보석·깃발 흔들림 */
   private step(o: TileObj, dt: number, time: number) {
+    for (const e of o.extras) {
+      if (!e.userData.blink) continue
+      const m = (e.children[0] as THREE.Mesh | undefined)?.material as THREE.MeshBasicMaterial | undefined
+      if (m) m.opacity = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(time * 7))
+    }
     if (o.drop) {
       const d = o.drop
       if (d.delay > 0) {
