@@ -49,6 +49,10 @@ export function WorldView({ game, focusId, store }: { game: GameState; focusId: 
       const a = latest.current
       if (a && a.player.id === playerId) a.onWorkerMove?.(fromTile, toCityId, toTile)
     }
+    w.onWorkerRemove = (playerId, fromTile) => {
+      const a = latest.current
+      if (a && a.player.id === playerId) a.onWorkerRemove?.(fromTile)
+    }
     sceneRef.current = w
     // 일꾼 토큰을 지도 위 타일에 끌어 놓을 수 있게 한다
     const off = addTileFinder({

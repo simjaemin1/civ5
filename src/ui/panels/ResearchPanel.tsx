@@ -64,7 +64,10 @@ export function ResearchPanel({ game, player, dispatch }: PanelProps) {
     if (left >= workers * 2 && total < cap) return '일꾼 +1'
     return '유지'
   }
-  const techs = researchableTechs(game).sort((a, b) => a.cost - b.cost || a.column - b.column)
+  const techsAll = researchableTechs(game)
+  const techs = techsAll.sort((a, b) => a.cost - b.cost || a.column - b.column)
+  // 기술이 많으면 기호를 줄여 연구 창이 스크롤 없이 한 화면에 들어가게
+  const chipSize = techs.length <= 7 ? 56 : techs.length <= 9 ? 46 : 38
   const pool = turn.yields.science + foodConv + hammerConv
   const maxPool = maxSciencePool(player)
   // 카드를 눌렀을 때의 안내: 과학이 모자라거나 남을 때. 식량·망치는 사용자가 위에서 직접 고른다 (자동으로 바꾸지 않는다)
@@ -102,21 +105,15 @@ export function ResearchPanel({ game, player, dispatch }: PanelProps) {
   const shown = canHammer && hammerConv
     ? { ...fy, science: fy.science + hammerConv, cities: fy.cities.map((c) => ({ ...c, hammer: c.hammer - (hammerBy[c.cityId] ?? 0) })) }
     : fy
-  const ui = (
-    <div className={`panel${floating ? ` research-float${open && !leaving ? ' open' : ''}` : ''}`}>
-      <h3>기술 연구 (한 차례에 1개)</h3>
-      <p>
-        {ICON.science} 과학 {turn.yields.science}
-        {canFood && ` (+식량 변환 ${foodConv})`}
-        {canHammer && ` (+망치 변환 ${hammerConv})`} = <b>{pool}</b> · 남은 과학은 사라집니다.
-      </p>
-      {(canFood || canHammer) && (
+  // 식량·망치 → 과학 표 (3D 화면은 연구 창 밖, "뒤로" 버튼 오른쪽의 작은 창에 따로 둔다: 사용자 요청)
+  const convTable = (canFood || canHammer) && (
         <table className="conv">
           <thead>
             <tr>
               <th>도시</th>
-              {canFood && <th>식량→과학 (식량 / 일꾼)</th>}
-              {canFood && <th>정산 뒤 일꾼</th>}
+              {/* 3D 화면은 깔끔하게: 정산 뒤 일꾼 칸과 (식량 / 일꾼) 표기를 뺀다 (예상 창이 성장·기근을 보여 줌, 사용자 요청) */}
+              {canFood && <th>{floating ? '식량→과학' : '식량→과학 (식량 / 일꾼)'}</th>}
+              {canFood && !floating && <th>정산 뒤 일꾼</th>}
               {canHammer && <th>망치→과학 (합쳐 최대 2)</th>}
             </tr>
           </thead>
@@ -130,10 +127,10 @@ export function ResearchPanel({ game, player, dispatch }: PanelProps) {
                     <td>
                       <input type="range" min={0} max={c.food} value={foodBy[c.cityId] ?? 0} onChange={(e) => setFood(c.cityId, Number(e.target.value))} />{' '}
                       <b>{foodBy[c.cityId] ?? 0}</b>
-                      <small className="muted"> ({c.food} / {workers})</small>
+                      {!floating && <small className="muted"> ({c.food} / {workers})</small>}
                     </td>
                   )}
-                  {canFood && <td>{outlook(c.cityId, workers, c.food)}</td>}
+                  {canFood && !floating && <td>{outlook(c.cityId, workers, c.food)}</td>}
                   {canHammer && (
                     <td>
                       <input type="range" min={0} max={Math.min(2, c.hammer)} value={hammerBy[c.cityId] ?? 0} onChange={(e) => setHammer(c.cityId, Number(e.target.value))} />{' '}
@@ -146,7 +143,19 @@ export function ResearchPanel({ game, player, dispatch }: PanelProps) {
             })}
           </tbody>
         </table>
+  )
+  const ui = (
+    <div className={`panel${floating ? ` research-float${open && !leaving ? ' open' : ''}` : ''}`}>
+      {/* 3D 화면: 제목·설명 글 없이 기술만 (스크롤 없이 한 화면에, 사용자 요청. 과학 합계는 예상 창·식량→과학 창에) */}
+      {!floating && <h3>기술 연구 (한 차례에 1개)</h3>}
+      {!floating && (
+      <p>
+        {ICON.science} 과학 {turn.yields.science}
+        {canFood && ` (+식량 변환 ${foodConv})`}
+        {canHammer && ` (+망치 변환 ${hammerConv})`} = <b>{pool}</b> · 남은 과학은 사라집니다.
+      </p>
       )}
+      {!floating && convTable}
       {pending && (
         <div className="confirm-bar">
           <span>{pending.text}</span>
@@ -154,11 +163,11 @@ export function ResearchPanel({ game, player, dispatch }: PanelProps) {
           <button onClick={() => setPending(null)}>닫기</button>
         </div>
       )}
-      <div className={floating ? 'cardgrid tech-chips' : 'cardgrid'}>
+      <div className={floating ? 'cardgrid tech-chips' : 'cardgrid'} data-n={techs.length}>
         {techs.map((t) => {
           const reach = maxPool >= t.cost
           // 3D 화면: 카드 대신 기호·이름·병종·불가사의만 (설명은 기호를 누르면)
-          if (floating) return <TechChip key={t.id} player={player} tech={t} state={pool >= t.cost ? 'available' : reach ? 'reach' : 'off'} onClick={() => pick(t.id, t.cost)} />
+          if (floating) return <TechChip key={t.id} player={player} size={chipSize} tech={t} state={pool >= t.cost ? 'available' : reach ? 'reach' : 'off'} onClick={() => pick(t.id, t.cost)} />
           return (
             <TechCard
               key={t.id}
@@ -186,15 +195,31 @@ export function ResearchPanel({ game, player, dispatch }: PanelProps) {
           {' '}(교육학을 연구하면 이 제한이 사라집니다)
         </p>
       )}
-      <Help>{floating ? '기술을 누르면 바로 연구합니다. 기호를 누르면 효과가 보입니다. 흐린 기술은' : '카드를 누르면 바로 연구합니다. 흐린 카드는'} 식량·망치를 모두 바꿔도 과학이 모자랍니다. 과학이 모자라거나 남으면 얼마인지 알려 줍니다. 식량·망치는 위에서 직접 골라 바꿉니다.</Help>
-      <ConfirmButton className="" hotkey warn={skipWarn} onClick={() => leave(() => dispatch({ type: 'skipResearch' }))}>
-        이번 차례는 연구하지 않음
-      </ConfirmButton>
+      {!floating && <Help>{floating ? '기술을 누르면 바로 연구합니다. 기호를 누르면 효과가 보입니다. 흐린 기술은' : '카드를 누르면 바로 연구합니다. 흐린 카드는'} 식량·망치를 모두 바꿔도 과학이 모자랍니다. 과학이 모자라거나 남으면 얼마인지 알려 줍니다. 식량·망치는 위에서 직접 골라 바꿉니다.</Help>}
+      {/* 3D 화면은 "다음" 화살표가 연구 안 하고 넘기기 */}
+      {!floating && (
+        <ConfirmButton className="" hotkey warn={skipWarn} onClick={() => leave(() => dispatch({ type: 'skipResearch' }))}>
+          이번 차례는 연구하지 않음
+        </ConfirmButton>
+      )}
     </div>
   )
   return (
     <>
       {floating ? createPortal(ui, document.body) : ui}
+      {floating &&
+        convTable &&
+        createPortal(
+          <div className={`panel conv-float${open && !leaving ? ' open' : ''}`}>
+            <div className="conv-sum">
+              {ICON.science} 과학 {turn.yields.science}
+              {canFood && ` + 식량 ${foodConv}`}
+              {canHammer && ` + 망치 ${hammerConv}`} = <b>{pool}</b>
+            </div>
+            {convTable}
+          </div>,
+          document.body,
+        )}
       <Forecast y={shown} player={player} skip={!!turn.skipFoodSettle} corner={floating} pushed={floating && open && !leaving} />
     </>
   )

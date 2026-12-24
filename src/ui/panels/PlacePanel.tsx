@@ -226,6 +226,13 @@ export function PlacePanel({ game, player, dispatch, plan: planMode = false }: P
     setPlaced(new Set([...[...placed].filter((id) => id !== fromTile), toTile]))
   }
 
+  /** 3D 지도에서 올린 일꾼을 허공으로 끌어 빼면 그 일꾼을 내린다 (사용자 요청) */
+  const removeWorker = (fromTile: number) => {
+    if (!placed.has(fromTile)) return
+    save()
+    setPlaced(new Set([...placed].filter((id) => id !== fromTile)))
+  }
+
   // 일꾼 토큰 모음(화면 한쪽): 토큰을 끌어 타일에 놓거나, 올린 토큰을 눌러 가장 나중에 올린 일꾼부터 내린다
   const tray: TrayPlace = {
     free: (cityId) => {
@@ -496,6 +503,7 @@ export function PlacePanel({ game, player, dispatch, plan: planMode = false }: P
         generalPlaced={generals}
         onTileClick={toggle}
         onWorkerMove={moveWorker}
+        onWorkerRemove={removeWorker}
         isDisabled={(_, tileId) => {
           const t = player.cities.flatMap((c) => c.tiles).find((x) => x.card.id === tileId)
           return !!t && t.occupiedBy !== undefined && t.occupiedBy !== player.id

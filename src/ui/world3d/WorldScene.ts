@@ -101,6 +101,8 @@ export class WorldScene {
   onTileClick: ((cityId: number, tileId: number, playerId: number) => void) | null = null
   /** 타일에 올린 일꾼 모형을 끌어 다른 타일로 옮긴다 (일꾼 배치 중) */
   onWorkerMove: ((playerId: number, fromTile: number, toCityId: number, toTile: number) => void) | null = null
+  /** 올린 일꾼을 타일이 아닌 허공(바다·빈 곳)으로 끌어 놓으면 그 배치를 취소한다 (사용자 요청) */
+  onWorkerRemove: ((playerId: number, fromTile: number) => void) | null = null
   /** 끌고 있는 일꾼 (손가락·마우스를 따라다니는 토큰 그림) */
   private wdrag: { spot: TileSpot; x: number; y: number; ghost: HTMLImageElement | null } | null = null
   /** 도시마다 따라다니는 HTML 이름표 ("문명 id:도시 id" → 요소). 매 프레임 도시 위로 옮긴다 */
@@ -191,6 +193,8 @@ export class WorldScene {
       g.ghost.style.transform = `translate(${e.clientX}px, ${e.clientY}px) translate(-50%, -60%)`
       const t = this.pick()
       this.setHover(t && t !== g.spot && this.canClick(t) ? t : null)
+      // 타일 밖(허공)이면 놓았을 때 빠진다는 표시
+      g.ghost.classList.toggle('remove', !t)
     }
   }
   private onCancel = () => {
@@ -230,6 +234,7 @@ export class WorldScene {
         const t = this.pick()
         this.setHover(null)
         if (t && t !== g.spot && t.playerId === g.spot.playerId && this.canClick(t)) this.onWorkerMove?.(g.spot.playerId, g.spot.tile.card.id, t.cityId, t.tile.card.id)
+        else if (!t) this.onWorkerRemove?.(g.spot.playerId, g.spot.tile.card.id)
         return
       }
     }
