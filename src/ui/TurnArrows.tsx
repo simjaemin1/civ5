@@ -15,7 +15,7 @@ export function TurnArrows({ onBack, backCount }: { onBack: () => void; backCoun
         ‹<small>뒤로{backCount > 0 ? ` (${backCount})` : ''}</small>
       </button>
       <button
-        className="world-step next"
+        className={`world-step next${next?.ready && !next.disabled ? ' ready' : ''}`}
         disabled={!next || next.disabled}
         onClick={() => {
           if (!next) return

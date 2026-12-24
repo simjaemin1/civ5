@@ -305,7 +305,7 @@ export function ProducePanel({ game, player, dispatch }: PanelProps) {
 
 
   // 3D 화면 오른쪽 아래 "다음" 화살표: 생산 끝내기
-  useTurnNext({ label: declarationTargets(game, player).length > 0 ? '생산 끝내기 → 선전포고' : '생산 끝내기', warn: endWarn, run: () => leave(() => dispatch({ type: 'endProduction' })) })
+  useTurnNext({ label: declarationTargets(game, player).length > 0 ? '생산 끝내기 → 선전포고' : '생산 끝내기', warn: endWarn, ready: !endWarn, run: () => leave(() => dispatch({ type: 'endProduction' })) })
   if (floating) return produce3d()
 
   return (
