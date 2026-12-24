@@ -1556,3 +1556,48 @@ img.res-mark { width: 20px; height: 15px; object-fit: contain; }
 .research-float .tech-row .tr-next:has(.tr-next-item:nth-child(4)) { display: flex; max-width: none; }
 .research-float .tech-row .tr-cost { grid-area: cost; }
 .research-float .tech-row .tr-body:empty { display: none; }
+
+/* 3D 전투 군사 배치 창 (사용자 그림: 평행사변형 4칸이 비스듬히, 유닛은 오른쪽 위 = 상대 쪽을 바라봄) */
+.battle-stage { position: fixed; inset: 72px 0 0 0; z-index: 30; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 16px 12px; background: radial-gradient(ellipse at 50% 40%, rgba(40, 30, 18, 0.72), rgba(10, 8, 6, 0.9)); color: #f6ead0; overflow: auto; }
+.bs-head { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; max-width: 1000px; }
+.bs-title { display: flex; flex-direction: column; gap: 2px; }
+.bs-title > b { font-size: 22px; color: #ffd98a; }
+.bs-head .intel { font-size: 14px; color: #e9dcc0; }
+.bs-head .intel .muted { color: #bba98a; }
+.bs-field { position: relative; flex: 0 0 auto; }
+.bs-tile { position: absolute; border-radius: 10px; box-sizing: border-box; }
+.bs-tile.enemy { border: 2px dashed rgba(255, 180, 150, 0.55); background: rgba(120, 40, 30, 0.25); }
+.bs-tile.enemy.hit { border-color: #ff6a4a; background: rgba(200, 60, 40, 0.38); box-shadow: 0 0 18px rgba(255, 90, 60, 0.5); }
+.bs-tile.mine { border: 3px solid #c9a24a; background: linear-gradient(160deg, rgba(110, 150, 70, 0.85), rgba(60, 95, 40, 0.9)); box-shadow: 0 8px 18px rgba(0, 0, 0, 0.5), inset 0 0 18px rgba(0, 0, 0, 0.25); cursor: pointer; transition: box-shadow 0.15s, border-color 0.15s; }
+.bs-tile.mine.target { border-color: #fff; box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.5), 0 8px 18px rgba(0, 0, 0, 0.5); }
+.bs-tile.mine.over, .bs-tile.mine:hover { border-color: #ffe27a; box-shadow: 0 0 22px rgba(255, 220, 110, 0.7); }
+.bs-label { position: absolute; left: 10px; top: 4px; font-size: 13px; font-weight: 800; color: rgba(255, 245, 220, 0.85); text-shadow: 0 1px 2px #000; }
+.bs-tile.enemy .bs-label { color: rgba(255, 210, 195, 0.8); }
+.bs-arrows { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; z-index: 3; }
+.bs-arrows line { stroke: #ff5a3c; stroke-width: 3.5; stroke-dasharray: 8 6; animation: bs-dash 0.8s linear infinite; filter: drop-shadow(0 0 3px rgba(255, 90, 60, 0.8)); }
+@keyframes bs-dash { to { stroke-dashoffset: -14; } }
+/* 칸 위에 선 유닛 */
+.bs-unit { position: absolute; left: 50%; bottom: 26px; margin-left: -48px; width: 96px; display: flex; flex-direction: column; align-items: center; gap: 1px; z-index: 4; pointer-events: auto; }
+.bs-figure { position: relative; display: inline-block; transform: perspective(300px) rotateY(-24deg) rotateX(6deg); transform-origin: 50% 100%; filter: drop-shadow(6px 10px 6px rgba(0, 0, 0, 0.6)); }
+.bs-figure .chip-crop { border-radius: 50%; box-shadow: 0 0 0 3px #d4ae57, 0 0 0 5px #5a3d16; }
+.bs-unit.held .bs-figure .chip-crop { box-shadow: 0 0 0 3px #fff, 0 0 14px #fff; }
+.bs-face { position: absolute; right: -14px; top: -10px; font-size: 22px; font-weight: 900; color: #ffd84d; text-shadow: 0 0 4px #000, 0 0 2px #000; }
+.bs-name { font-size: 13px; font-weight: 800; color: #fff; text-shadow: 0 1px 3px #000; white-space: nowrap; }
+.bs-stats { font-size: 12px; color: #ffe9c0; text-shadow: 0 1px 2px #000; }
+.bs-remove { position: absolute; left: -6px; top: -6px; width: 22px; height: 22px; padding: 0; border-radius: 50%; font-size: 12px; line-height: 1; background: rgba(40, 20, 10, 0.85); color: #fff; border: 1px solid #c9a24a; }
+.bs-hand { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 8px 12px; border-radius: 14px; background: rgba(0, 0, 0, 0.35); max-width: calc(100vw - 260px); }
+.bs-hand-card { display: flex; flex-direction: column; align-items: center; }
+.bs-hand-card small { font-size: 12px; color: #ffd98a; font-weight: 800; }
+.battle-stage .bs-confirm { position: fixed; right: 16px; bottom: 16px; z-index: 31; display: flex; align-items: center; gap: 12px; min-width: 210px; height: 76px; padding: 0 22px 4px; font-size: 48px; border-radius: 14px; background: linear-gradient(180deg, #ffe27a, #d9a520); color: #2a1a05; border: 2px solid #fff3c4; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5); }
+.battle-stage .bs-confirm small { font-size: 18px; font-weight: 800; }
+.battle-stage .confirm { position: fixed; right: 16px; bottom: 100px; z-index: 31; background: rgba(30, 20, 10, 0.92); padding: 8px 12px; border-radius: 10px; max-width: 360px; }
+@media (max-width: 760px) {
+  .battle-stage { inset: 56px 0 0 0; padding: 6px; }
+  .bs-field { transform: scale(0.5); transform-origin: 0 0; margin-right: -50%; margin-bottom: -180px; align-self: flex-start; }
+  .bs-hand { max-width: 100%; }
+  .battle-stage .bs-confirm { min-width: 76px; width: 76px; padding: 0; justify-content: center; }
+  .battle-stage .bs-confirm small { display: none; }
+}
+.battle-stage .bs-head .intel { background: rgba(0, 0, 0, 0.4); border: 1px solid rgba(201, 162, 74, 0.5); color: #f3e6c8; padding: 4px 12px; border-radius: 8px; }
+.battle-stage .bs-head .intel b { color: #ffd98a; }
+.battle-stage { background: radial-gradient(ellipse at 50% 40%, rgba(30, 22, 12, 0.8), rgba(8, 6, 4, 0.94)); }

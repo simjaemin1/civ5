@@ -7,6 +7,8 @@ import type { PanelProps } from './types'
 import { ConfirmButton } from '../ConfirmButton'
 import { Help } from '../prefs'
 import { plannedAttacks } from '../battleView'
+import { usePrefs } from '../prefsStore'
+import { BattleStage } from './BattleStage'
 
 
 /** 전투: 비공개로 카드를 1~4번 자리에 놓고, 공개 후 대상을 고르는 카드는 대상을 고른다. */
@@ -18,6 +20,22 @@ export function BattlePanel({ game, player, dispatch }: PanelProps) {
   const tileOwner = b.decl.kind === 'retake' ? game.players[b.decl.attackerId] : game.players[b.decl.defenderId]
   const tile = tileOwner.cities.find((c) => c.id === b.decl.cityId)?.tiles.find((t) => t.card.id === b.decl.tileId)
   const kindLabel = { normal: '일반 선전포고', retake: '탈환 선전포고', city: '도시 공격' }[b.decl.kind]
+  const { prefs } = usePrefs()
+  // 3D 화면: 카드 놓기는 화면 전체의 전투 배치 창 (사용자 그림: 비스듬한 평행사변형 4칸)
+  if (prefs.view3d && b.step === 'arrange') {
+    const title = (
+      <div className="bs-title">
+        <b>
+          ⚔ {civById(game.players[b.decl.attackerId].civId).name}(공격) vs {civById(game.players[b.decl.defenderId].civId).name}(수비)
+        </b>
+        <span>
+          {kindLabel} · 목표 <b>{tile ? tile.card.terrains.join('·') || '자연경관' : '?'}</b>
+          {b.coastal ? ' (해안)' : ''} · 나는 <b>{me.id === b.decl.attackerId ? '공격' : '수비'}</b> · 내 1번 ↔ 상대 4번
+        </span>
+      </div>
+    )
+    return <Arrange game={game} me={me} enemy={enemy} dispatch={dispatch} stage={title} />
+  }
 
   return (
     <div className="panel">
@@ -34,7 +52,7 @@ export function BattlePanel({ game, player, dispatch }: PanelProps) {
   )
 }
 
-function Arrange({ game, me, enemy, dispatch }: { game: GameState; me: Player; enemy: Player; dispatch: PanelProps['dispatch'] }) {
+function Arrange({ game, me, enemy, dispatch, stage }: { game: GameState; me: Player; enemy: Player; dispatch: PanelProps['dispatch']; stage?: React.ReactNode }) {
   const b = game.battle!
   const usable = me.military.filter((c) => usableInBattle(game, b, me, c))
   const [slots, setSlots] = useState<(number | null)[]>([null, null, null, null])
@@ -68,6 +86,24 @@ function Arrange({ game, me, enemy, dispatch }: { game: GameState; me: Player; e
     setSlots(next)
   }
 
+  if (stage)
+    return (
+      <BattleStage
+        me={me}
+        enemy={enemy}
+        usable={usable}
+        slots={slots}
+        held={held}
+        setHeld={setHeld}
+        put={put}
+        clear={clear}
+        clickSlot={clickSlot}
+        title={stage}
+        intel={<EnemyIntel game={game} enemy={enemy} mine={usable.length} />}
+        leftWarn={leftWarn}
+        onConfirm={() => dispatch({ type: 'arrangeBattle', playerId: me.id, slots })}
+      />
+    )
   return (
     <>
       <h4>{civById(me.civId).name}: 카드 놓기 (상대에게 보이지 않게)</h4>
