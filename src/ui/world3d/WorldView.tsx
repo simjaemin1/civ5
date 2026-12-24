@@ -81,7 +81,7 @@ export function WorldView({ game, focusId, store }: { game: GameState; focusId: 
     const gameKey = game.players.map((p) => p.civId).join(',')
     const territories: Territory[] = players.map((p) => {
       if (!active || active.player.id !== p.id) return { player: p, players: game.players, declarations: game.declarations }
-      const { placed, generalPlaced, isDisabled, selectable, selectedTile, onTileClick } = active
+      const { placed, generalPlaced, isDisabled, selectable, selectedTile, onTileClick, blinkPick } = active
       const role = (cityId: number, tileId: number) => active.player.cities.find((c) => c.id === cityId)?.tiles.find((t) => t.card.id === tileId)?.role
       return {
         player: active.player,
@@ -92,7 +92,7 @@ export function WorldView({ game, focusId, store }: { game: GameState; focusId: 
         mark: (cityId, tileId): TileMark => {
           if (selectable) {
             if (selectedTile?.cityId === cityId && selectedTile.tileId === tileId) return 'selected'
-            return selectable(cityId, tileId) ? 'selectable' : 'disabled'
+            return selectable(cityId, tileId) ? (blinkPick ? 'blink' : 'selectable') : 'disabled'
           }
           return isDisabled?.(cityId, tileId) ? 'disabled' : null
         },

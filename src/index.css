@@ -1673,3 +1673,11 @@ img.res-mark { width: 20px; height: 15px; object-fit: contain; }
 .br-side { position: absolute; font-size: 17px; font-weight: 900; color: #ffd98a; text-shadow: 0 1px 3px #000; }
 .br-side-top { right: 40px; top: -40px; color: #ffb39e; }
 .br-side-bottom { left: 20px; bottom: 30px; }
+
+/* 탈환 선전포고: 빼앗긴 내 타일이 빨간 테두리로 깜빡인다 (2D 판) */
+.tile.blink-pick { animation: blink-pick 0.9s ease-in-out infinite; }
+.tile.has-img.blink-pick img { outline: 4px solid #ff2a1a; outline-offset: 1px; animation: blink-pick-img 0.9s ease-in-out infinite; }
+.tile.blink-pick:not(.has-img) { outline: 4px solid #ff2a1a; }
+@keyframes blink-pick { 0%, 100% { filter: drop-shadow(0 0 6px rgba(255, 40, 20, 0.9)); } 50% { filter: none; } }
+@keyframes blink-pick-img { 0%, 100% { outline-color: #ff2a1a; } 50% { outline-color: rgba(255, 42, 26, 0.15); } }
+.retake-hint { display: block; font-weight: 800; color: #d8342c; }

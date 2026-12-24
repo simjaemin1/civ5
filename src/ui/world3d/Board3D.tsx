@@ -19,7 +19,7 @@ const seenTiles = new Map<string, Set<number>>()
  * 일꾼 배치(타일 누르기), 선전포고 목표 고르기(selectable), 문화로 얻은 타일 붙이기(onCityDrop)를 그대로 할 수 있다.
  */
 export function Board3D(props: BoardProps) {
-  const { game, player, placed, generalPlaced, onTileClick, isDisabled, selectable, selectedTile, cityNote, onCityDrop } = props
+  const { game, player, placed, generalPlaced, onTileClick, isDisabled, selectable, selectedTile, cityNote, onCityDrop, blinkPick } = props
   const host = useRef<HTMLDivElement>(null)
   const sceneRef = useRef<WorldScene | null>(null)
   const [hover, setHover] = useState<TileSpot | null>(null)
@@ -67,7 +67,7 @@ export function Board3D(props: BoardProps) {
         mark: (cityId, tileId): TileMark => {
           if (selectable) {
             if (selectedTile?.cityId === cityId && selectedTile.tileId === tileId) return 'selected'
-            return selectable(cityId, tileId) ? 'selectable' : 'disabled'
+            return selectable(cityId, tileId) ? (blinkPick ? 'blink' : 'selectable') : 'disabled'
           }
           return isDisabled?.(cityId, tileId) ? 'disabled' : null
         },
