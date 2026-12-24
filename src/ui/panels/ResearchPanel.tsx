@@ -1,4 +1,4 @@
-import { CityTag } from '../icons'
+import { CityTag, Res } from '../icons'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { usePrefs } from '../prefsStore'
@@ -67,7 +67,7 @@ export function ResearchPanel({ game, player, dispatch }: PanelProps) {
   const techsAll = researchableTechs(game)
   const techs = techsAll.sort((a, b) => a.cost - b.cost || a.column - b.column)
   // 기술이 많으면 기호를 줄여 연구 창이 스크롤 없이 한 화면에 들어가게
-  const chipSize = techs.length <= 7 ? 56 : techs.length <= 9 ? 46 : 38
+  const chipSize = techs.length <= 7 ? 50 : techs.length <= 9 ? 42 : 36
   const pool = turn.yields.science + foodConv + hammerConv
   const maxPool = maxSciencePool(player)
   // 카드를 눌렀을 때의 안내: 과학이 모자라거나 남을 때. 식량·망치는 사용자가 위에서 직접 고른다 (자동으로 바꾸지 않는다)
@@ -108,6 +108,7 @@ export function ResearchPanel({ game, player, dispatch }: PanelProps) {
   // 식량·망치 → 과학 표 (3D 화면은 연구 창 밖, "뒤로" 버튼 오른쪽의 작은 창에 따로 둔다: 사용자 요청)
   const convTable = (canFood || canHammer) && (
         <table className="conv">
+          {!floating && (
           <thead>
             <tr>
               <th>도시</th>
@@ -117,6 +118,7 @@ export function ResearchPanel({ game, player, dispatch }: PanelProps) {
               {canHammer && <th>망치→과학 (합쳐 최대 2)</th>}
             </tr>
           </thead>
+          )}
           <tbody>
             {cities.map((c) => {
               const workers = player.cities.find((x) => x.id === c.cityId)?.workers ?? 0
@@ -125,6 +127,7 @@ export function ResearchPanel({ game, player, dispatch }: PanelProps) {
                   <td><CityTag id={c.cityId} /></td>
                   {canFood && (
                     <td>
+                      {floating && <span className="conv-ico"><Res name="food" />→<Res name="science" /></span>}
                       <input type="range" min={0} max={c.food} value={foodBy[c.cityId] ?? 0} onChange={(e) => setFood(c.cityId, Number(e.target.value))} />{' '}
                       <b>{foodBy[c.cityId] ?? 0}</b>
                       {!floating && <small className="muted"> ({c.food} / {workers})</small>}
@@ -133,9 +136,10 @@ export function ResearchPanel({ game, player, dispatch }: PanelProps) {
                   {canFood && !floating && <td>{outlook(c.cityId, workers, c.food)}</td>}
                   {canHammer && (
                     <td>
+                      {floating && <span className="conv-ico"><Res name="hammer" />→<Res name="science" /></span>}
                       <input type="range" min={0} max={Math.min(2, c.hammer)} value={hammerBy[c.cityId] ?? 0} onChange={(e) => setHammer(c.cityId, Number(e.target.value))} />{' '}
                       <b>{hammerBy[c.cityId] ?? 0}</b>
-                      <small className="muted"> (망치 {c.hammer})</small>
+                      {!floating && <small className="muted"> (망치 {c.hammer})</small>}
                     </td>
                   )}
                 </tr>
@@ -211,11 +215,6 @@ export function ResearchPanel({ game, player, dispatch }: PanelProps) {
         convTable &&
         createPortal(
           <div className={`panel conv-float${open && !leaving ? ' open' : ''}`}>
-            <div className="conv-sum">
-              {ICON.science} 과학 {turn.yields.science}
-              {canFood && ` + 식량 ${foodConv}`}
-              {canHammer && ` + 망치 ${hammerConv}`} = <b>{pool}</b>
-            </div>
             {convTable}
           </div>,
           document.body,
