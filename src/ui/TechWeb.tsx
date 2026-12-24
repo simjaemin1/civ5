@@ -17,6 +17,16 @@ const GAP_X = 26
 const GAP_Y = 10
 const HEAD_H = 26
 
+/** 테두리 색으로 보이는 기술 종류 (사용자 요청): 정책을 고르게 해 주는 기술은 보라, 장군을 주는 기술은 빨강, 중요 기술(문자·인쇄기술)은 금빛 */
+const POLICY_KINDS = new Set(['policy', 'policyChance', 'setPolicy'])
+function techKinds(t: TechDef): string {
+  const k: string[] = []
+  if (t.effects.some((e) => POLICY_KINDS.has(e.kind))) k.push('pol')
+  if (t.effects.some((e) => e.kind === 'general')) k.push('gen')
+  if (t.id in KEY_TECHS) k.push('key')
+  return k.map((x) => ` k-${x}`).join('')
+}
+
 /** 검색어에 맞는 기술: 기술 이름, 그 기술로 생산할 수 있는 병종·불가사의 이름, 효과 글 */
 function matches(t: TechDef, q: string): boolean {
   if (t.name.includes(q)) return true
@@ -96,6 +106,11 @@ export function TechWeb({ player, fit, glow }: { player: Player; fit: { width: n
           placeholder="🔍 기술 검색 (기술·병종·불가사의 이름, 효과)"
           aria-label="기술 검색"
         />
+        <span className="techweb-legend" aria-label="테두리 색">
+          <span className="lg pol">정책</span>
+          <span className="lg gen">장군</span>
+          <span className="lg key">문자·인쇄기술</span>
+        </span>
         {query && <small className="muted">{hits.length ? `${hits.length}개 · Enter로 첫 번째 설명` : '맞는 기술이 없습니다'}</small>}
       </div>
       <ArrowLayer arrows={arrows}>
@@ -117,7 +132,7 @@ export function TechWeb({ player, fit, glow }: { player: Player; fit: { width: n
                 type="button"
                 key={t.id}
                 data-slot={t.id}
-                className={`techweb-node ${state}${glow && state === 'available' ? ' glow' : ''}${hit === false ? ' dim' : hit ? ' hit' : ''}${t.id in KEY_TECHS ? ' key' : ''}${tip?.id === t.id ? ' on' : ''}`}
+                className={`techweb-node ${state}${glow && state === 'available' ? ' glow' : ''}${hit === false ? ' dim' : hit ? ' hit' : ''}${t.id in KEY_TECHS ? ' key' : ''}${techKinds(t)}${tip?.id === t.id ? ' on' : ''}`}
                 style={{ gridColumn: t.column, gridRow: rowOf(t.id) + 2 }}
                 onPointerEnter={(e) => e.pointerType === 'mouse' && !tip?.pinned && show(t, e.currentTarget, false)}
                 onPointerLeave={(e) => e.pointerType === 'mouse' && setTip((c) => (c && !c.pinned ? null : c))}

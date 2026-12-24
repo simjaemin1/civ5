@@ -261,7 +261,8 @@ export function GameScreen({ initial, seats, onExit }: Props) {
         <PendingPanel game={game} player={player} dispatch={dispatch} />
         <ChoicesPanel game={game} player={player} dispatch={dispatch} />
         <ScoutBox game={game} player={player} dispatch={dispatch} />
-        {!(world && player.pendingPolicies > 0) && <ProducePanel game={game} player={player} dispatch={dispatch} />}
+        {/* 정책을 골라야 하면 정책 창만 먼저 띄우고, 정책을 다 고른 뒤에 생산 창이 나온다 (사용자 요청, 2D·3D 모두) */}
+        {!(player.pendingPolicies > 0 || player.policyOffer) && <ProducePanel game={game} player={player} dispatch={dispatch} />}
       </>
     )
   } else if (game.phase === 'declare') {
