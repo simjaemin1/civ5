@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { BattleReport, BattleUnitReport, GameState } from '../engine'
 import { cardStats, civById } from '../engine'
 import { UnitCard } from './cards/UnitCard'
@@ -127,6 +127,28 @@ function stepsOf(report: BattleReport): Step[] {
 }
 
 /**
+ * 장면을 창 폭에 맞춰 줄인다 (휴대폰 포함). 많이 줄어들면(`tiny`) 부대 그림·글씨를 장면 안에서 키워 작은 화면에서도 읽히게 한다.
+ */
+function FitField({ children }: { children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [scale, setScale] = useState(1)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const fit = () => setScale(Math.min(1, el.clientWidth / FIELD_W))
+    fit()
+    const ro = new ResizeObserver(fit)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  return (
+    <div ref={ref} className={`br-fit${scale < 0.62 ? ' tiny' : ''}`} style={{ height: FIELD_H * scale }}>
+      <div style={{ width: FIELD_W, transform: `scale(${scale})`, transformOrigin: '0 0' }}>{children}</div>
+    </div>
+  )
+}
+
+/**
  * 3D 화면의 전투 결과 장면 (사용자 요청): 전투 배치 창처럼 평행사변형 칸 위에 부대 모형이 서서 맞붙는다.
  * 아래(보는 사람)는 오른쪽 위를 바라보는 뒷모습, 위(상대)는 왼쪽 아래를 바라보는 앞모습. 공격마다 공격한 부대가 상대 쪽으로 돌진하고,
  * 맞은 부대는 흔들리며 대미지 숫자가 솟는다. 체력은 칸 위 막대로 줄어들고, 끝나면 파괴된 부대는 흐려지며 💥.
@@ -198,6 +220,7 @@ function Scene3D({
       })()
     : null
   return (
+    <FitField>
     <div className="bs-field br-field" style={{ width: FIELD_W, height: FIELD_H }}>
       <span className="br-side br-side-top">▲ {names[topId]}</span>
       <span className="br-side br-side-bottom">▼ {names[bottomId]}</span>
@@ -220,6 +243,7 @@ function Scene3D({
         </>
       )}
     </div>
+    </FitField>
   )
 }
 
@@ -244,19 +268,20 @@ export function BattleReportModal({ game, report, viewerId, onClose, lossSound =
   const steps = stepsOf(report)
   // step: 0 = 시작, i = i번째 공격까지 재생, steps.length = 끝.
   // 운영체제의 "애니메이션 효과 끄기(움직임 줄이기)"와 상관없이 항상 재생한다 (사용자 결정). 보기 싫으면 건너뛰기를 누른다.
-  // 휴대폰(세로 화면)에서는 재생하지 않고 끝난 모습을 바로 한 화면에 작게 보여 준다 (사용자 결정)
+  // 휴대폰(세로 화면)의 카드 화면은 재생하지 않고 끝난 모습을 바로 한 화면에 작게 보여 준다 (사용자 결정).
+  // 3D 화면은 휴대폰에서도 입체 부대 장면을 창 폭에 맞춰 줄여 재생한다 (사용자 요청)
+  const { prefs } = usePrefs()
+  const in3d = prefs.view3d
   const [compact] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 760px)').matches)
-  const [step, setStep] = useState(() => (compact ? steps.length : 0))
-  const [run, setRun] = useState(!compact)
+  const still = compact && !in3d
+  const [step, setStep] = useState(() => (still ? steps.length : 0))
+  const [run, setRun] = useState(!still)
   useEffect(() => {
     if (!run || step >= steps.length) return
     const t = setTimeout(() => setStep((n) => n + 1), step === 0 ? 700 : 1000)
     return () => clearTimeout(t)
   }, [run, step, steps.length])
   const done = step >= steps.length
-  const { prefs } = usePrefs()
-  // 3D 화면(휴대폰 제외)은 카드 대신 입체 부대 모형으로 맞붙는 장면
-  const in3d = prefs.view3d && !compact
   const lostMine = lossSound && report.units.some((u) => u.owner === bottomId && u.destroyed)
   const played = useRef(false)
   useEffect(() => {
@@ -337,7 +362,7 @@ export function BattleReportModal({ game, report, viewerId, onClose, lossSound =
             </div>
           </div>
           )}
-        {!compact && (
+        {!still && (
         <div className="row anim-bar">
           {!done && (
             <span className="muted">

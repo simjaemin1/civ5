@@ -1649,7 +1649,8 @@ img.res-mark { width: 20px; height: 15px; object-fit: contain; }
 .modal.br3d h2 { color: #ffd98a; }
 .modal.br3d .muted { color: #c9b896; }
 .modal.br3d .hits summary, .modal.br3d .result { color: #f6ead0; }
-.br-field { margin: 64px auto 0; }
+.br-fit { width: 100%; margin-top: 56px; overflow: visible; }
+.br-field { margin: 0; }
 .bs-tile.foe { border: 3px solid #b8583c; background: linear-gradient(160deg, rgba(150, 70, 50, 0.85), rgba(90, 40, 30, 0.9)); box-shadow: 0 8px 18px rgba(0, 0, 0, 0.5); }
 .bs-tile.br-tile { cursor: default; transition: box-shadow 0.2s, border-color 0.2s; }
 .bs-tile.br-tile.attacking { border-color: #ffe27a; box-shadow: 0 0 24px rgba(255, 220, 110, 0.85); }
@@ -1669,7 +1670,6 @@ img.res-mark { width: 20px; height: 15px; object-fit: contain; }
 .br-pop { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); font-size: 30px; font-weight: 900; color: #ff4a2a; text-shadow: 0 0 4px #000, 0 2px 3px #000; animation: br-pop 0.9s ease-out forwards; }
 @keyframes br-pop { 0% { opacity: 0; transform: translate(-50%, 10px) scale(0.6); } 25% { opacity: 1; transform: translate(-50%, -6px) scale(1.2); } 100% { opacity: 0; transform: translate(-50%, -40px) scale(1); } }
 .br-dmg { position: absolute; z-index: 5; transform: translate(-50%, -50%); padding: 2px 10px; border-radius: 999px; background: rgba(30, 10, 5, 0.85); color: #ffb39e; font-weight: 900; font-size: 16px; border: 1px solid #ff6a4a; white-space: nowrap; }
-@media (max-width: 1100px) { .modal.br3d .br-field { zoom: 0.8; } }
 .br-side { position: absolute; font-size: 17px; font-weight: 900; color: #ffd98a; text-shadow: 0 1px 3px #000; }
 .br-side-top { right: 40px; top: -40px; color: #ffb39e; }
 .br-side-bottom { left: 20px; bottom: 30px; }
@@ -1681,3 +1681,22 @@ img.res-mark { width: 20px; height: 15px; object-fit: contain; }
 @keyframes blink-pick { 0%, 100% { filter: drop-shadow(0 0 6px rgba(255, 40, 20, 0.9)); } 50% { filter: none; } }
 @keyframes blink-pick-img { 0%, 100% { outline-color: #ff2a1a; } 50% { outline-color: rgba(255, 42, 26, 0.15); } }
 .retake-hint { display: block; font-weight: 800; color: #d8342c; }
+/* 전투 결과 3D 장면이 크게 줄어들 때(휴대폰): 장면 안의 부대·글씨를 키워 줄어든 뒤에도 읽히게 */
+.br-fit.tiny .bs-model { height: 170px; max-width: 190px; }
+.br-fit.tiny .bs-unit.br-unit { width: 190px; margin-left: -95px; bottom: 30px; }
+.br-fit.tiny .bs-name { font-size: 30px; }
+.br-fit.tiny .bs-label { font-size: 26px; }
+.br-fit.tiny .br-hp { gap: 4px; }
+.br-fit.tiny .br-hp i { width: 26px; height: 13px; }
+.br-fit.tiny .br-pop { font-size: 64px; }
+.br-fit.tiny .br-dmg { font-size: 34px; padding: 4px 18px; }
+.br-fit.tiny .br-side { font-size: 36px; }
+.br-fit.tiny .br-side-top { top: -60px; }
+.br-fit.tiny .br-side-bottom { bottom: 0; }
+@media (max-width: 760px) {
+  .modal.br3d { width: 100%; padding: 8px; }
+  .modal.br3d .br-fit { margin-top: 30px; }
+  .modal.br3d .hits { display: none; }
+}
+/* 배치 창의 휴대폰 축소(.bs-field scale 0.5)는 결과 장면에 쓰지 않는다 (결과 장면은 FitField가 맞춘다) */
+.bs-field.br-field { transform: none; margin: 0; align-self: auto; }
