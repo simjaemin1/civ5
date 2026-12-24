@@ -5,6 +5,7 @@ import type { CardInst, Player } from '../../engine'
 import { UnitCard } from '../cards/UnitCard'
 import { Crop } from '../cards/cardCrop'
 import { unitImage } from '../cards/unitImage'
+import { unitArt } from '../units/unitArt'
 import { cardText } from '../format'
 import { ConfirmButton } from '../ConfirmButton'
 import { plannedAttacks } from '../battleView'
@@ -45,7 +46,7 @@ interface Props {
 }
 
 /**
- * 3D 화면의 전투 군사 배치 창 (사용자 그림): 평행사변형 자리 4칸이 비스듬히 늘어서고, 놓은 카드는 그 칸 위에 선 유닛(기호)으로 오른쪽 위(상대 쪽)를 바라본다.
+ * 3D 화면의 전투 군사 배치 창 (사용자 그림): 평행사변형 자리 4칸이 비스듬히 늘어서고, 놓은 카드는 그 칸 위에 선 유닛 부대(3D 모형을 찍은 그림 `unitArt`, 없으면 기호)로 오른쪽 위(상대 쪽)를 바라본다.
  * 오른쪽 위에 상대 자리 4칸이 마주 보고(내 1번 ↔ 상대 4번), 놓은 유닛이 공격할 상대 자리로 화살표가 간다. 아래에 손에 든 카드, 오른쪽 아래 확정.
  */
 export function BattleStage(p: Props) {
@@ -98,6 +99,7 @@ export function BattleStage(p: Props) {
           const c = inst(uid)
           const st = c ? cardStats(c) : null
           const img = c ? unitImage(c) : undefined
+          const art = c ? unitArt(c) : undefined
           return (
             <div
               key={i}
@@ -124,10 +126,14 @@ export function BattleStage(p: Props) {
               {/* 칸 위에 선 유닛: 기울기를 되돌려 똑바로 세우고 오른쪽 위를 바라보게 */}
               {c && st && (
                 <span className={`bs-unit${held === c.uid ? ' held' : ''}`} style={{ transform: `skewX(${-SKEW}deg)` }} title={cardText(c)}>
-                  <span className="bs-figure">
-                    <Crop src={img} kind="unit" size={78} alt={st.name} />
-                    <span className="bs-face" aria-hidden="true">➚</span>
-                  </span>
+                  {art ? (
+                    <img className="bs-model" src={art} alt={st.name} draggable={false} />
+                  ) : (
+                    <span className="bs-figure">
+                      <Crop src={img} kind="unit" size={78} alt={st.name} />
+                      <span className="bs-face" aria-hidden="true">➚</span>
+                    </span>
+                  )}
                   <span className="bs-name">{st.name}</span>
                   <span className="bs-stats">
                     ♥{st.hp ?? '-'} 🛡{st.def}

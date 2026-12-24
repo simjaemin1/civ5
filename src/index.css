@@ -1581,6 +1581,8 @@ img.res-mark { width: 20px; height: 15px; object-fit: contain; }
 .bs-figure { position: relative; display: inline-block; transform: perspective(300px) rotateY(-24deg) rotateX(6deg); transform-origin: 50% 100%; filter: drop-shadow(6px 10px 6px rgba(0, 0, 0, 0.6)); }
 .bs-figure .chip-crop { border-radius: 50%; box-shadow: 0 0 0 3px #d4ae57, 0 0 0 5px #5a3d16; }
 .bs-unit.held .bs-figure .chip-crop { box-shadow: 0 0 0 3px #fff, 0 0 14px #fff; }
+.bs-model { display: block; height: 118px; max-width: 150px; object-fit: contain; filter: drop-shadow(5px 9px 5px rgba(0, 0, 0, 0.55)); }
+.bs-unit.held .bs-model { filter: drop-shadow(0 0 4px #fff) drop-shadow(0 0 8px #fff); }
 .bs-face { position: absolute; right: -14px; top: -10px; font-size: 22px; font-weight: 900; color: #ffd84d; text-shadow: 0 0 4px #000, 0 0 2px #000; }
 .bs-name { font-size: 13px; font-weight: 800; color: #fff; text-shadow: 0 1px 3px #000; white-space: nowrap; }
 .bs-stats { font-size: 12px; color: #ffe9c0; text-shadow: 0 1px 2px #000; }
@@ -1614,6 +1616,8 @@ img.res-mark { width: 20px; height: 15px; object-fit: contain; }
 @media (min-width: 761px) {
   .world-mode .world-step.next { right: 350px; }
   #token-dock { right: 350px; }
+  .battle-stage .bs-confirm { right: 350px; }
+  .battle-stage .confirm { right: 350px; }
   .world-mode.map-only .world-step.next { right: 16px; }
   body.build-full #token-dock { right: 16px; }
 }
