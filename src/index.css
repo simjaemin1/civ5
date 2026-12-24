@@ -674,7 +674,8 @@ button.tile.empty.build-cell.target { border-color: var(--accent); color: var(--
 .world-loading { position: absolute; inset: 0; display: grid; place-items: center; color: #234; font-weight: 700; }
 .world-mode { max-width: none; padding: 8px; position: relative; min-height: 100vh; pointer-events: none; }
 .world-mode > * { pointer-events: auto; }
-.world-mode .top { position: relative; z-index: 3; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25); }
+/* 위 막대의 팝업(기술표·설정 등)이 정찰 칸·토큰 모음(z 15~20) 위에 오도록 막대째 올린다 (사용자 요청) */
+.world-mode .top { position: relative; z-index: 25; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25); }
 .world-mode .game-body { position: relative; z-index: 2; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; pointer-events: none; }
 .world-mode .game-body > * { pointer-events: auto; }
 .world-mode .main { width: min(480px, 100%); max-height: calc(100vh - 96px); overflow: auto; padding: 8px; border-radius: 12px; background: color-mix(in srgb, var(--bg) 93%, transparent); box-shadow: 0 4px 18px rgba(0, 0, 0, 0.25); }
@@ -1324,6 +1325,11 @@ body.build-full .world-mode .side { margin-left: auto; }
 .tech-chip.available:hover { transform: translateY(-4px); box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3); }
 .tech-chip.reach { opacity: 0.85; }
 .tech-chip.off { opacity: 0.45; cursor: not-allowed; }
+/* 누르면 설명이 뜨는 자리 (기술·정책은 기호와 이름, 생산은 기호) */
+.tip-hit { cursor: help; }
+.tech-chip.off .tip-hit { cursor: help; }
+.prod-id { display: inline-flex; border-radius: 50%; }
+.tip-hit:hover .chip-crop { box-shadow: 0 0 0 3px #ffe08a, 0 2px 6px rgba(0, 0, 0, 0.4); }
 .chip-crop { display: inline-block; flex: 0 0 auto; border-radius: 50%; background-repeat: no-repeat; box-shadow: 0 0 0 2px #c9a14a, 0 2px 4px rgba(0, 0, 0, 0.35); }
 .chip-crop.none { display: inline-flex; align-items: center; justify-content: center; background: #e8d9b5; font-weight: 800; }
 .tech-chip-name { font-weight: 800; font-size: 15px; }

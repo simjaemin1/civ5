@@ -19,7 +19,7 @@ interface Props {
 
 /**
  * 연구 창(3D 화면)의 기술 한 개: 카드 대신 기호·이름·과학 비용, 생산할 수 있게 되는 병종과 불가사의만 보인다.
- * 마우스를 올리면 카드의 모든 효과(행복 증가, 산출 증가 등)를 설명 창으로 띄운다 (사용자 요청).
+ * 기호를 누르면 카드의 모든 효과(행복 증가, 산출 증가 등)를 설명 창으로 띄운다 (사용자 요청).
  */
 export function TechChip({ tech, state, onClick, player }: Props) {
   const units = MILITARY_CARDS.filter((c) => c.tech === tech.id && !c.uniqueOnly)
@@ -31,7 +31,7 @@ export function TechChip({ tech, state, onClick, player }: Props) {
   const after = player ? { ...player, techs: [...player.techs, tech.id] } : null
   const next = player && after ? TECHS.filter((t) => t.id !== tech.id && !prereqsMet(player, t) && prereqsMet(after, t)) : []
   // 얻는 것: 사치 자원(그 타일이 있으면 행복 +1), 산출이 느는 자원, 보유하는 동안 행복 (사용자 요청: 자원 기호 + "행복 +1")
-  // 내 영토에 그 자원 타일이 있어 실제로 받는 것만 보인다 (사용자 요청). 전체 효과는 기호에 마우스를 올리면
+  // 내 영토에 그 자원 타일이 있어 실제로 받는 것만 보인다 (사용자 요청). 전체 효과는 기호를 누르면
   const owned = new Set(player ? player.cities.flatMap((c) => c.tiles.map((t) => t.card.resource).filter((r): r is string => !!r)) : Object.keys(RESOURCES))
   const lux = Object.entries(RESOURCES).filter(([id, r]) => r.luxuryTech === tech.id && owned.has(id))
   // 같은 보너스(예: 밀·바나나·사슴 식량 +1)는 한 줄로 묶는다
@@ -47,14 +47,14 @@ export function TechChip({ tech, state, onClick, player }: Props) {
     <button
       type="button"
       className={`tech-chip tech-row ${state}${key ? ' key' : ''}`}
-      disabled={state === 'off'}
-      onClick={onClick}
+      aria-disabled={state === 'off'}
+      onClick={() => state !== 'off' && onClick()}
     >
       {/* 왼쪽: 기호와 그 아래 이름. 나머지 설명은 오른쪽에 (사용자 요청: 카드 모양으로 만들지 않는다) */}
       <span className="tr-id">
         <Crop src={cardImage('tech', tech.id)} id={tech.id} kind="tech" size={64} alt={tech.name} />
         <span className="tech-chip-name">{tech.name}</span>
-        {/* 정확한 전체 효과는 기호(와 이름) 위에 마우스를 올릴 때만 (사용자 요청) */}
+        {/* 정확한 전체 효과는 기호(와 이름)를 누를 때만 (사용자 요청) */}
         <ChipTip>
           <b>{tech.name}</b>
           {lines.length ? lines.map((l, i) => <span key={i} className={key ? 'key-line' : undefined}>· {l}</span>) : <span className="muted">효과 없음</span>}

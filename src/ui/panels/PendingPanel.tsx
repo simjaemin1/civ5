@@ -130,7 +130,7 @@ export function PendingPanel({ game, player, dispatch }: PanelProps) {
               </div>
             </div>
           )}
-          <Help>{strips ? '띠를 누르면 그 정책을 고릅니다. 기호에 마우스를 올리면 자세한 효과가 보입니다.' : '카드를 누르면 그 정책을 고릅니다.'}</Help>
+          <Help>{strips ? '띠를 누르면 그 정책을 고릅니다. 기호를 누르면 자세한 효과가 보입니다.' : '카드를 누르면 그 정책을 고릅니다.'}</Help>
         </div>
       )}
       {player.pendingFreeCards > 0 && (

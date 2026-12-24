@@ -1,14 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Player, TechDef } from '../engine'
-import { COLUMN_COSTS, TECHS, prereqsMet } from '../engine'
+import { TECHS, prereqsMet } from '../engine'
+import { rowOf } from './techRows'
 import { TechCard } from './cards/TechCard'
 import { cardImage } from './cards/cardImages'
 import { ICON, techCardLines } from './format'
 
-const COLS = Array.from({ length: COLUMN_COSTS.length }, (_, i) => i + 1)
-const BY_COL = new Map(COLS.map((c) => [c, TECHS.filter((t) => t.column === c)]))
-/** 왼쪽 열부터 차례로 늘어놓은 모든 기술 (검색할 때 이 순서로 넘긴다) */
-const ALL = COLS.flatMap((c) => BY_COL.get(c)!)
+// 열(과학 비용)별이 아니라 행(계보)별로 묶는다: 기술 트리의 같은 줄 = 선행 기술을 따라 이어지는 계보 (사용자 요청)
+const ROWS = [...new Set(TECHS.map((t) => rowOf(t.id)))].sort((a, b) => a - b)
+const BY_ROW = new Map(ROWS.map((r) => [r, TECHS.filter((t) => rowOf(t.id) === r).sort((a, b) => a.column - b.column)]))
+/** 계보 이름: 그 줄의 맨 앞(가장 싼) 기술 */
+const ROW_NAME = new Map(ROWS.map((r) => [r, BY_ROW.get(r)![0].name]))
+/** 위 계보부터 차례로 늘어놓은 모든 기술 (검색할 때 이 순서로 넘긴다) */
+const ALL = ROWS.flatMap((r) => BY_ROW.get(r)!)
 
 const stageOf = (col: number) => (col <= 3 ? '초반' : col <= 6 ? '중반' : col <= 8 ? '후반' : '최후반')
 const norm = (s: string) => s.replace(/\s+/g, '')
@@ -29,7 +33,7 @@ export function TechStacks({ player, glow }: { player: Player; glow?: boolean })
   const runT = useRef(0)
   const fan = useRef<HTMLDivElement>(null)
   const searching = useRef(false)
-  const cards = col !== null ? BY_COL.get(col)! : []
+  const cards = col !== null ? BY_ROW.get(col)! : []
 
   const stateOf = (t: TechDef) => (player.techs.includes(t.id) ? 'owned' : prereqsMet(player, t) ? 'available' : 'locked')
   const open = (c: number) => {
@@ -41,19 +45,7 @@ export function TechStacks({ player, glow }: { player: Player; glow?: boolean })
       setFound(null)
     }
   }
-  const leave = () => {
-    if (searching.current) return
-    clearTimeout(closeT.current)
-    closeT.current = window.setTimeout(() => setCol(null), 350)
-  }
-  const stay = () => clearTimeout(closeT.current)
   const turn = (d: number) => setFocus((f) => (cards.length ? (f + d + cards.length) % cards.length : 0))
-  const holdEdge = (d: number) => {
-    clearInterval(flipT.current)
-    turn(d)
-    flipT.current = window.setInterval(() => turn(d), 380)
-  }
-  const releaseEdge = () => clearInterval(flipT.current)
 
   // 휠로 카드 넘기기 (페이지가 같이 내려가지 않게 막는다)
   const turnRef = useRef(turn)
@@ -103,11 +95,12 @@ export function TechStacks({ player, glow }: { player: Player; glow?: boolean })
       const k = Math.min(1, (performance.now() - start) / dur)
       const i = Math.round(k * target)
       const t = ALL[i]
-      setCol(t.column)
-      setFocus(BY_COL.get(t.column)!.indexOf(t))
+      const r = rowOf(t.id)
+      setCol(r)
+      setFocus(BY_ROW.get(r)!.indexOf(t))
       if (k >= 1) {
         searching.current = false
-        setFound({ tech: t, idx: BY_COL.get(t.column)!.indexOf(t), global: i })
+        setFound({ tech: t, idx: BY_ROW.get(r)!.indexOf(t), global: i })
         return
       }
       runT.current = requestAnimationFrame(frame)
@@ -130,9 +123,10 @@ export function TechStacks({ player, glow }: { player: Player; glow?: boolean })
         {missing && <small className="muted">그런 기술이 없습니다</small>}
       </form>
 
-      <div className="tstack-fan" ref={fan} onMouseEnter={stay} onMouseLeave={leave}>
+      {/* 컴퓨터도 마우스를 올리는 대신 누르면 펼쳐진다 (사용자 요청) */}
+      <div className="tstack-fan" ref={fan}>
         {col === null ? (
-          <p className="tstack-hint">열에 마우스를 올리면(폰은 누르면) 그 열 카드가 펼쳐집니다 · 휠이나 양 끝에 마우스를 두면 카드를 넘깁니다</p>
+          <p className="tstack-hint">계보를 누르면 그 계보 카드가 선행 기술 순서대로 펼쳐집니다 · 휠을 굴리거나 양 끝을 누르면 카드를 넘깁니다 · 한 번 더 누르면 닫힙니다</p>
         ) : (
           <>
             <div className="tstack-cards">
@@ -156,17 +150,17 @@ export function TechStacks({ player, glow }: { player: Player; glow?: boolean })
                 )
               })}
             </div>
-            <div className="tstack-edge left" onMouseEnter={() => holdEdge(-1)} onMouseLeave={releaseEdge} onClick={() => turn(-1)} aria-label="이전 카드">
+            <div className="tstack-edge left" onClick={() => turn(-1)} aria-label="이전 카드">
               ‹
             </div>
-            <div className="tstack-edge right" onMouseEnter={() => holdEdge(1)} onMouseLeave={releaseEdge} onClick={() => turn(1)} aria-label="다음 카드">
+            <div className="tstack-edge right" onClick={() => turn(1)} aria-label="다음 카드">
               ›
             </div>
             {cur && (
               <div className="tstack-info">
                 <b>{cur.name}</b>{' '}
                 <small>
-                  {col}열 · {ICON.science}
+                  {ROW_NAME.get(col!)} 계보 · {cur.column}열 · {ICON.science}
                   {cur.cost} · {focus + 1}/{cards.length}번째 · {stateOf(cur) === 'owned' ? '✅ 보유' : stateOf(cur) === 'available' ? '🟠 연구 가능' : '🔒 선행 기술 필요'}
                 </small>
                 <ul>
@@ -182,25 +176,23 @@ export function TechStacks({ player, glow }: { player: Player; glow?: boolean })
 
       {found && (
         <p className="tstack-found">
-          🔎 <b>{found.tech.name}</b> — {found.tech.column}열 ({ICON.science}
-          {found.tech.cost}) {found.idx + 1}번째 카드 · 전체 {ALL.length}장 중 {found.global + 1}번째 · <b>{stageOf(found.tech.column)} 기술</b>
+          🔎 <b>{found.tech.name}</b> — {ROW_NAME.get(rowOf(found.tech.id))} 계보 {found.idx + 1}번째 카드 · {found.tech.column}열 ({ICON.science}
+          {found.tech.cost}) · 전체 {ALL.length}장 중 {found.global + 1}번째 · <b>{stageOf(found.tech.column)} 기술</b>
         </p>
       )}
 
       <div className="tstack-cols">
-        {COLS.map((c) => {
-          const list = BY_COL.get(c)!
+        {ROWS.map((c) => {
+          const list = BY_ROW.get(c)!
           const owned = list.filter((t) => player.techs.includes(t.id))
           return (
             <div
               key={c}
               className={`tstack-col${col === c ? ' on' : ''}`}
-              onMouseEnter={() => open(c)}
-              onMouseLeave={leave}
               onClick={() => (col === c && !searching.current ? setCol(null) : open(c))}
             >
               <div className="tstack-pile" style={{ height: 64 + Math.max(0, owned.length - 1) * 14 }}>
-                {owned.length === 0 && <div className="tstack-empty">빈 열</div>}
+                {owned.length === 0 && <div className="tstack-empty">아직 없음</div>}
                 {owned.map((t, i) => {
                   const img = cardImage('tech', t.id)
                   return (
@@ -211,8 +203,7 @@ export function TechStacks({ player, glow }: { player: Player; glow?: boolean })
                 })}
               </div>
               <div className="tstack-head">
-                {c}열 · {ICON.science}
-                {COLUMN_COSTS[c - 1]}
+                {ROW_NAME.get(c)} 계보
               </div>
               <small className="tstack-count">
                 {owned.length}/{list.length}

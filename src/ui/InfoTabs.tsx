@@ -11,18 +11,8 @@ import { WonderCard } from './cards/WonderCard'
 import { ICON, josa } from './format'
 import { civEmblem } from './civEmblems'
 import { markRounds } from './recentLog'
+import { rowOf } from './techRows'
 
-/** 도표의 줄 배치: 줄이 시작되는 기술(선행 기술 없음)이 어느 줄에 놓이는지. 이어지는 기술은 선행 기술과 같은 줄에 놓인다. */
-const ROOT_ROW: Record<string, number> = {
-  agriculture: 0, civil_service: 0,
-  writing: 1, education: 1,
-  archery: 2, rifling: 2,
-  sailing: 3, ballistics: 3,
-  animal_husbandry: 4, atomic_theory: 4,
-  mining: 5, combined_arms: 5,
-  bronze_working: 6,
-}
-const APOLLO_ROW = 3
 const TECH_GAP = 6
 /** 기술 카드 높이 / 폭 (카드 그림 309×444), 카드 줄 수, 맨 위 과학 비용 줄 높이 (화면에 맞출 때 쓴다) */
 const CARD_RATIO = 444 / 309
@@ -36,12 +26,6 @@ function fitCardW(fit: { width: number; height: number }): number {
   return Math.max(30, Math.min(150, Math.floor(Math.min(byW, byH))))
 }
 
-function rowOf(id: string): number {
-  const t = TECHS.find((x) => x.id === id)!
-  if (t.prereqs && t.prereqs.length > 1) return APOLLO_ROW // 여러 줄이 모이는 기술은 가운데
-  if (t.prereqs && t.prereqs.length === 1) return rowOf(t.prereqs[0])
-  return ROOT_ROW[id] ?? 0
-}
 
 /**
  * 기술 트리: 가로는 열(과학 비용), 세로는 도표의 줄. 선행 기술은 왼쪽, 후행 기술은 오른쪽에 놓이고 화살표로 이어진다.
