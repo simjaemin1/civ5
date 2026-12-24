@@ -3,6 +3,8 @@ import { useState } from 'react'
 import type { PolicyId } from '../../engine'
 import { MILITARY_CARDS, REGIME_WORKERS, civById, happiness, producible, totalWorkers } from '../../engine'
 import { PolicyCard } from '../cards/PolicyCard'
+import { PolicyChip } from '../cards/PolicyChip'
+import { usePrefs } from '../prefsStore'
 import { CityBuilder } from './CityBuilder'
 import type { PanelProps } from './types'
 import { policyName } from '../format'
@@ -15,6 +17,8 @@ const ORDER: PolicyId[] = ['tradition', 'aesthetics', 'despotism', 'regime', 'li
 /** 연구나 불가사의로 생긴 선택(정책, 두 번째 도시, 독일의 무료 카드)을 먼저 처리한다 */
 export function PendingPanel({ game, player, dispatch }: PanelProps) {
   const workers = totalWorkers(player)
+  // 3D 화면: 정책도 기술 연구처럼 띠로 (사용자 요청)
+  const strips = usePrefs().prefs.view3d
   const cap = player.cities.length ? happiness(player) : 0
   // 전통: 일꾼이 3개 이상이면 자동으로 "일꾼 3개 버리고 문화 2"로 처리한다. 버릴 도시는 도시를 눌러 한 명씩 고른다.
   // 체제: 행복 한도 안에서 일꾼을 최대 4개 얻는다. 일꾼 1개마다 붙일 도시를 눌러 고른다 (도시가 하나면 바로 처리).
@@ -66,12 +70,32 @@ export function PendingPanel({ game, player, dispatch }: PanelProps) {
         </div>
       )}
       {player.pendingPolicies > 0 && (
-        <div className="panel">
+        // 3D 화면: 연구 창과 같은 왼쪽 창에 띄운다 (정책을 고른 뒤 연구 창이 나온다)
+        <div className={strips ? 'panel research-float open policy-float' : 'panel'}>
           <h3>정책 선택 ({player.pendingPolicies}회) <small className="muted">현재 정책: {policyName(player.policy)}</small></h3>
           <p className="muted">
             정책은 하나만 시행합니다. 새로 고르면 기존 정책은 끝나고, 지금 정책을 다시 골라도 "고를 때마다" 효과가 다시 발동합니다.
             일꾼 {workers}개 · 행복 한도 {cap}.
           </p>
+          {strips ? (
+            <div className="tech-chips policy-rows">
+              {ORDER.map((id) => (
+                <PolicyChip
+                  key={id}
+                  policy={id}
+                  active={player.policy === id}
+                  onClick={() => pick(id)}
+                  note={
+                    id === 'tradition'
+                      ? workers >= 3 ? '고르면 일꾼 3개를 버리고 문화 2' : `일꾼 ${workers}개라 문화 2는 못 받음`
+                      : id === 'regime'
+                        ? regimeGain > 0 ? `고르면 일꾼 ${regimeGain}개를 얻습니다` : '행복 한도가 차서 일꾼은 못 얻음'
+                        : undefined
+                  }
+                />
+              ))}
+            </div>
+          ) : (
           <div className="cardgrid">
             {ORDER.map((id) => (
               <div key={id} className="policy-pick">
@@ -81,6 +105,7 @@ export function PendingPanel({ game, player, dispatch }: PanelProps) {
               </div>
             ))}
           </div>
+          )}
           {alloc && (
             <div className="panel">
               <h4>
@@ -105,7 +130,7 @@ export function PendingPanel({ game, player, dispatch }: PanelProps) {
               </div>
             </div>
           )}
-          <Help>카드를 누르면 그 정책을 고릅니다.</Help>
+          <Help>{strips ? '띠를 누르면 그 정책을 고릅니다. 기호에 마우스를 올리면 자세한 효과가 보입니다.' : '카드를 누르면 그 정책을 고릅니다.'}</Help>
         </div>
       )}
       {player.pendingFreeCards > 0 && (

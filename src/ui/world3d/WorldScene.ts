@@ -617,7 +617,7 @@ export class WorldScene {
 
   /** 토큰을 집는 동안 올릴 수 있는 타일들의 테두리를 켠다 (null = 끄기) */
   private targetFrames: { group: THREE.Group; frame: THREE.Object3D }[] = []
-  showTargets(list: { playerId: number; tileId: number }[] | null) {
+  showTargets(list: { playerId: number; tileId: number }[] | null, color = '#7df9ff') {
     for (const { group, frame } of this.targetFrames) {
       group.remove(frame)
       disposeObj(frame)
@@ -626,7 +626,7 @@ export class WorldScene {
     for (const t of list ?? []) {
       const o = this.tiles.get(t.tileId)
       if (!o) continue
-      const frame = frameModel('#7df9ff', 0.06)
+      const frame = frameModel(color, 0.06)
       frame.position.y += 0.01
       o.group.add(frame)
       this.targetFrames.push({ group: o.group, frame })

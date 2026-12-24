@@ -920,6 +920,8 @@ button.tile.empty.build-cell.target { border-color: var(--accent); color: var(--
 .token.free:not(:disabled) { cursor: grab; border-color: #fbe7ad; box-shadow: 0 0 0 2px rgba(226, 191, 107, 0.35), 0 3px 8px rgba(0, 0, 0, 0.5); }
 .token.free:not(:disabled):hover { transform: translateY(-2px); }
 .token.free.lifted { opacity: 0.25; }
+/* 잡고 있는 일꾼 토큰: 하얀 테두리로 잡고 있는 게 보이게 (사용자 요청) */
+.worker-tray .token.free.lifted { opacity: 0.55; border-radius: 50%; box-shadow: 0 0 0 3px #ffffff, 0 0 14px 4px rgba(255, 255, 255, 0.85); }
 .token:disabled { cursor: default; }
 .token.busy { font-size: 18px; background: #44566b; }
 .token.idle { background: #44566b; opacity: 0.6; }
@@ -939,22 +941,23 @@ button.tile.empty.build-cell.target { border-color: var(--accent); color: var(--
 .token-ghost {
   position: fixed;
   z-index: 9999;
-  width: 46px;
-  height: 46px;
-  margin: -23px 0 0 -23px;
+  width: 62px;
+  height: 62px;
+  margin: -31px 0 0 -31px;
   display: grid;
   place-items: center;
   border-radius: 50%;
-  border: 2px solid #fbe7ad;
+  border: 3px solid #ffffff;
   background: radial-gradient(circle at 35% 30%, #5fbf63, #2e7d32);
-  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 0 14px 4px rgba(255, 255, 255, 0.85), 0 8px 18px rgba(0, 0, 0, 0.5);
   pointer-events: none;
   transform: scale(1.1);
 }
-.token-ghost img { width: 40px; height: 40px; border-radius: 50%; }
+.token-ghost img { width: 56px; height: 56px; border-radius: 50%; }
+.token-ghost.general-ghost { width: 78px; height: 78px; margin: -39px 0 0 -39px; }
 .token-ghost.general-ghost img { width: 72px; height: 72px; border-radius: 0; filter: drop-shadow(0 8px 6px rgba(0, 0, 0, 0.45)); }
 .worker-tray.floating .general-token { width: 62px; height: 64px; margin: 0 -8px; padding: 0; background: radial-gradient(ellipse at 50% 82%, rgba(255, 240, 180, 0.5), transparent 62%); border: 0; cursor: grab; touch-action: none; }
-[data-drop-tile].drop-target { outline: 3px solid #29c6d6; outline-offset: 2px; border-radius: 8px; }
+[data-drop-tile].drop-target { outline: 3px solid #ffffff; box-shadow: 0 0 0 5px rgba(0, 0, 0, 0.25); outline-offset: 2px; border-radius: 8px; }
 [data-drop-tile].drop-hover { outline: 3px solid #43a047; outline-offset: 2px; border-radius: 8px; }
 @media (max-width: 600px) {
   .worker-tray { flex-wrap: nowrap; overflow-x: auto; bottom: 0; border-radius: 10px 10px 0 0; }
@@ -1276,11 +1279,11 @@ body.build-full .world-mode .side { margin-left: auto; }
   left: 12px;
   top: 84px;
   z-index: 14;
-  width: 440px;
+  width: 600px; /* 기술 칸 4개가 넉넉히 들어가게 (사용자 요청) */
   max-width: calc(100vw - 24px);
   max-height: calc(100vh - 190px);
   transform: translateX(calc(-100% - 24px));
-  transition: transform 0.32s ease;
+  transition: transform 0.16s ease;
   overflow: auto;
   margin: 0;
   background: color-mix(in srgb, var(--panel) 90%, transparent);
@@ -1354,11 +1357,38 @@ img.res-mark { width: 20px; height: 15px; object-fit: contain; }
   pointer-events: none;
 }
 .tech-chip-tip.at { display: flex; position: fixed; left: 0; top: 0; bottom: auto; transform: none; z-index: 60; }
-.research-float .tech-chips { overflow: visible; flex-wrap: wrap; justify-content: flex-start; }
+.research-float .tech-chips { overflow: visible; flex-wrap: wrap; justify-content: flex-start; gap: 12px; }
+/* 연구 창: 카드 모양이 아니라 줄 목록. 왼쪽에 기호와 그 아래 이름, 오른쪽에 과학·얻는 것·생산 가능해지는 것 (사용자 요청) */
+.research-float .tech-chips:has(.tech-row) { flex-direction: column; flex-wrap: nowrap; gap: 8px; }
+.tech-chip.tech-row { flex-direction: row; align-items: center; gap: 12px; width: 100%; padding: 8px 12px; text-align: left; }
+.tech-chip.tech-row.available:hover { transform: translateX(4px); }
+.tr-id { display: flex; flex-direction: column; align-items: center; gap: 3px; flex: 0 0 92px; }
+.tr-id .tech-chip-name { font-size: 16px; text-align: center; line-height: 1.15; }
+.tr-body { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; flex: 1; min-width: 0; }
+.policy-rows { display: flex; flex-direction: column; gap: 8px; }
+.policy-rows .tech-chip.tech-row { width: 100%; }
+.policy-line { font-size: 15px; font-weight: 700; color: #3b2a14; }
+.tech-chip.policy-row.active { border-color: #c9a14a; background: #fff3cf; }
+.policy-now { font-size: 14px; color: #8a6d3b; }
+.tr-next { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; flex: 0 0 auto; max-width: 150px; padding-left: 10px; border-left: 1px dashed rgba(138, 90, 43, 0.35); }
+.tr-next > small { font-size: 12px; font-weight: 800; color: #8a6d3b; }
+.tr-next-item { display: flex; align-items: center; gap: 4px; }
+.tr-next-item small { font-size: 13px; font-weight: 700; line-height: 1.1; }
+.tr-cost { flex: 0 0 auto; align-self: center; font-size: 20px; font-weight: 800; }
+.tr-cost .res-icon { height: 24px; }
+.tr-body .tech-chip-key { text-align: left; font-size: 14px; }
+.tr-body .tech-chip-gains, .tr-body .tech-chip-unlocks { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0; padding: 0; border: 0; }
+.tr-body .tech-chip-gain small, .tr-body .tech-chip-unlock small { font-size: 14px; }
+.tr-body .tech-chip-gain .res-icon { height: 17px; }
+.tr-body .res-mark { font-size: 20px; }
+/* 생산 창 칸도 조금 크게 */
+.research-float .prod-chip { width: 160px; }
+.research-float .prod-chip .tech-chip-name { font-size: 17px; }
 /* 중요 기술(문자·인쇄기술) 알림 */
 .key-tech-notices { position: fixed; left: 50%; top: 104px; z-index: 9000; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
 .key-tech-notice { padding: 8px 20px; font-weight: 800; font-size: 17px; color: #fff; background: rgba(20, 16, 12, 0.88); border: 1px solid rgba(226, 191, 107, 0.6); border-radius: 18px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4); animation: key-tech 4.2s ease-out forwards; }
 .key-tech-notice.mine { order: -1; padding: 14px 30px; font-size: 22px; color: #3b2306; background: linear-gradient(180deg, #ffe9a8, #e2b84f); border: 2px solid #a8741c; }
+.key-tech-notice.wonder:not(.mine) { border-color: #e2bf6b; color: #ffe9a8; }
 .key-tech-notice.undo { color: #ffe0d6; border-color: rgba(255, 140, 110, 0.6); }
 @keyframes key-tech { 0% { opacity: 0; transform: translateY(-8px) scale(0.96); } 8% { opacity: 1; transform: none; } 85% { opacity: 1; } 100% { opacity: 0; } }
 /* 연구 창: 중요 기술은 설명 글자를 금빛으로 */
@@ -1423,6 +1453,6 @@ img.res-mark { width: 20px; height: 15px; object-fit: contain; }
 .plan-food label { display: flex; align-items: center; gap: 6px; }
 /* 왼쪽 위 명령 블록이 없으면 "예상" 창을 그 자리(왼쪽 위 끝)에 */
 @media (min-width: 761px) {
-  .forecast.floating.corner { left: 16px; transition: left 0.32s ease; }
-  .forecast.floating.corner.pushed { left: 464px; }
+  .forecast.floating.corner { left: 16px; transition: left 0.16s ease; }
+  .forecast.floating.corner.pushed { left: 624px; }
 }

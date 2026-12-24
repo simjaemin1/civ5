@@ -58,7 +58,7 @@ export function WorldView({ game, focusId, store }: { game: GameState; focusId: 
         return s ? { playerId: s.playerId, cityId: s.cityId, tileId: s.tile.card.id } : null
       },
       hover: (t) => w.dropHover(t?.playerId ?? null, t?.tileId ?? null),
-      targets: (l) => w.showTargets(l),
+      targets: (l, c) => w.showTargets(l, c),
     })
     return () => {
       off()
@@ -126,9 +126,10 @@ export function WorldView({ game, focusId, store }: { game: GameState; focusId: 
       ))}
       {active && <TileYields p={active.player} placed={active.placed} />}
       {(() => {
-        const me = active?.player ?? game.players[focusId]
-        // 내 선전포고 차례: 내 영토에서는 일꾼 무리가 서 있던 자리(수도 옆)에 장군 토큰을 세운다 (사용자 요청)
-        const declaring = !!me && game.phase === 'declare' && game.order[game.turnIdx] === me.id
+        // 내 선전포고 차례: 일꾼 토큰 자리(화면 오른쪽 아래)에 장군 토큰을 세운다 (사용자 요청). 목표 상대의 판을 보고 있어도 나는 차례 주인
+        const owner = game.players[focusId]
+        const declaring = !!owner && game.phase === 'declare' && game.order[game.turnIdx] === owner.id
+        const me = declaring ? owner : (active?.player ?? owner)
         const other = viewing !== null ? game.players[viewing] : declaring ? me : undefined
         return other && <MyGenerals me={me} other={other} declaring={declaring} />
       })()}

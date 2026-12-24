@@ -74,7 +74,8 @@ export function WorkerTray({ player, yields, place }: Props) {
     e.preventDefault()
     ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
     setDrag({ cityId, x: e.clientX, y: e.clientY, pointerId: e.pointerId })
-    showTargets(place.targets?.(cityId) ?? null)
+    // 일꾼을 잡고 있는 동안 올릴 수 있는 타일에 하얀 테두리 (사용자 요청)
+    showTargets(place.targets?.(cityId) ?? null, '#ffffff')
   }
   const move = (e: React.PointerEvent) => {
     if (!drag || e.pointerId !== drag.pointerId) return

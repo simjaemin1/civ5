@@ -16,7 +16,7 @@ export interface TileFinder {
   /** 끌고 있는 토큰이 놓일 타일을 밝힌다 (null = 끄기) */
   hover?: (t: TileTarget | null) => void
   /** 토큰을 집는 동안 올릴 수 있는 타일들의 테두리를 켠다 (null = 끄기) */
-  targets?: (list: TileTarget[] | null) => void
+  targets?: (list: TileTarget[] | null, color?: string) => void
 }
 
 const finders = new Set<TileFinder>()
@@ -43,8 +43,8 @@ export function tileAt(x: number, y: number): TileTarget | null {
 }
 
 /** 토큰을 집으면 올릴 수 있는 타일 테두리를 켠다 (사용자 요청). 2D 판은 data-drop-tile에 drop-target */
-export function showTargets(list: TileTarget[] | null) {
-  for (const f of finders) f.targets?.(list)
+export function showTargets(list: TileTarget[] | null, color?: string) {
+  for (const f of finders) f.targets?.(list, color)
   for (const el of document.querySelectorAll('.drop-target')) el.classList.remove('drop-target')
   for (const t of list ?? []) document.querySelector(`[data-drop-tile][data-player="${t.playerId}"][data-tile="${t.tileId}"]`)?.classList.add('drop-target')
 }

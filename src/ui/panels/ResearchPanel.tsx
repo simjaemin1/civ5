@@ -28,7 +28,7 @@ export function ResearchPanel({ game, player, dispatch }: PanelProps) {
   const leave = (f: () => void) => {
     if (!floating) return f()
     setLeaving(true)
-    setTimeout(f, 320)
+    setTimeout(f, 170)
   }
   const canFood = player.techs.includes('writing')
   const canHammer = canHammerScience(player)
@@ -158,7 +158,7 @@ export function ResearchPanel({ game, player, dispatch }: PanelProps) {
         {techs.map((t) => {
           const reach = maxPool >= t.cost
           // 3D 화면: 카드 대신 기호·이름·병종·불가사의만 (설명은 마우스를 올리면)
-          if (floating) return <TechChip key={t.id} tech={t} state={pool >= t.cost ? 'available' : reach ? 'reach' : 'off'} onClick={() => pick(t.id, t.cost)} />
+          if (floating) return <TechChip key={t.id} player={player} tech={t} state={pool >= t.cost ? 'available' : reach ? 'reach' : 'off'} onClick={() => pick(t.id, t.cost)} />
           return (
             <TechCard
               key={t.id}
