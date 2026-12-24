@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import type { Player } from '../engine'
 import { civById } from '../engine'
 import { TechWeb } from './TechWeb'
-import { TechStacks } from './TechStacks'
 import { civEmblem } from './civEmblems'
 import { treeFitBox as fitBox } from './treeFit'
 import techIconUrl from '../assets/icons/tech.png'
@@ -18,8 +17,6 @@ export function TechTreeButton({ player, players = [player] }: { player: Player;
   const [who, setWho] = useState(player.id)
   const [box, setBox] = useState(fitBox)
   // 보기: 카드 열(연구한 카드가 쌓이는 더미, 기본) / 트리(선행·후행 화살표)
-  // 보기: 기호 트리(기본, 카드 대신 기호·이름과 선행 기술 선, 사용자 요청) / 카드 열(계보마다 연구한 카드 더미)
-  const [view, setView] = useState<'stack' | 'tree'>('tree')
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
@@ -73,16 +70,11 @@ export function TechTreeButton({ player, players = [player] }: { player: Player;
                 {mine ? ' (나)' : ''} · {shown.techs.length}개 
               </b>
               <span className="row">
-                <button className={view === 'tree' ? 'primary' : ''} onClick={() => setView('tree')} title="기호와 선행 기술 선">
-                  🌳 기술 트리
-                </button>
-                <button className={view === 'stack' ? 'primary' : ''} onClick={() => setView('stack')} title="계보마다 연구한 카드가 쌓이는 카드 더미">
-                  🗂 카드 열
-                </button>
                 <button onClick={() => setOpen(false)}>닫기 ✕</button>
               </span>
             </div>
-            {view === 'stack' ? <TechStacks key={shown.id} player={shown} glow={mine} /> : <TechWeb key={shown.id} player={shown} fit={box} glow={mine} />}
+            {/* 기호 트리만 (사용자 요청: 카드 열 보기와 바꾸기 버튼은 없앰) */}
+            <TechWeb key={shown.id} player={shown} fit={box} glow={mine} />
           </div>
         </div>
       )}

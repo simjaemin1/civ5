@@ -1601,3 +1601,11 @@ img.res-mark { width: 20px; height: 15px; object-fit: contain; }
 .battle-stage .bs-head .intel { background: rgba(0, 0, 0, 0.4); border: 1px solid rgba(201, 162, 74, 0.5); color: #f3e6c8; padding: 4px 12px; border-radius: 8px; }
 .battle-stage .bs-head .intel b { color: #ffd98a; }
 .battle-stage { background: radial-gradient(ellipse at 50% 40%, rgba(30, 22, 12, 0.8), rgba(8, 6, 4, 0.94)); }
+/* 정책 창: 기호와 이름만 + 언제 고르면 좋은지 (사용자 요청) */
+.policy-icons { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; padding: 6px 4px 10px; }
+.policy-icon { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 172px; padding: 10px 8px; border-radius: 12px; background: rgba(255, 250, 238, 0.7); border: 2px solid rgba(184, 148, 90, 0.5); }
+.policy-icon.active { border-color: #d07a1a; box-shadow: 0 0 10px rgba(255, 160, 50, 0.45); }
+.policy-icon .chip-crop { border-radius: 50%; box-shadow: 0 0 0 3px #c9a24a; }
+.policy-icon-name { font-size: 17px; display: flex; align-items: center; gap: 6px; }
+.policy-now-badge { background: #2e7d32; color: #fff; font-size: 11px; padding: 1px 6px; border-radius: 8px; }
+.policy-when { font-size: 13px; line-height: 1.35; color: #5a4526; text-align: center; }
