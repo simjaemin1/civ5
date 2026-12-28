@@ -233,7 +233,7 @@ function hammerUse(s: GameState, p: Player): Map<number, number[]> {
   for (const city of p.cities) {
     const costs: number[] = []
     for (const o of cardOptions(p)) {
-      if (o.def.notBattle || o.def.special === 'coastalOnly' || (!o.unique && heldCount(p, o.def.id) >= holdLimit(p, o.def.id)) || repeatBlocked(p, o.def.id, o.unique) || !producible(s, p, o.def.id, o.unique, city)) continue
+      if (o.def.notBattle || o.def.special === 'coastalOnly' || (!o.unique && heldCount(p, o.def.id) >= holdLimit(p, o.def.id)) || repeatBlocked(city, o.def.id, o.unique) || !producible(s, p, o.def.id, o.unique, city)) continue
       costs.push(cardCost(p, o.def, o.unique ? uniqueOf(p, o.unique) : undefined))
     }
     for (const w of investableWonders(s, p, city)) costs.push(-minHammers(p, w)) // 음수: 불가사의 최소 망치
@@ -1353,7 +1353,7 @@ function produceCandidates(s: GameState, p: Player): Action[] {
     const riskyActions: Action[] = bids.risky.map((w) => ({ type: 'invest', cityId: city.id, wonderId: w.id, hammers: h }))
     const cardActions: Action[] = []
     for (const o of cardOptions(p)) {
-      if (o.def.notBattle || (!o.unique && heldCount(p, o.def.id) >= holdLimit(p, o.def.id)) || repeatBlocked(p, o.def.id, o.unique) || !producible(s, p, o.def.id, o.unique, city) || cardCost(p, o.def, o.unique ? uniqueOf(p, o.unique) : undefined) > h) continue
+      if (o.def.notBattle || (!o.unique && heldCount(p, o.def.id) >= holdLimit(p, o.def.id)) || repeatBlocked(city, o.def.id, o.unique) || !producible(s, p, o.def.id, o.unique, city) || cardCost(p, o.def, o.unique ? uniqueOf(p, o.unique) : undefined) > h) continue
       cardActions.push({ type: 'produce', cityId: city.id, defId: o.def.id, unique: o.unique })
     }
     // 군대가 3장 미만이거나 이웃의 군사에 비해 수비가 모자라면 군사 카드를 먼저, 그 뒤에는 불가사의에 망치를 모두 건다

@@ -75,19 +75,21 @@ describe('군사 카드 생산', () => {
     expect(['L', 'C', 'R']).toContain(me(s).military[0].dirs![0])
   })
 
-  it('생산 핵심 규칙: 같은 군사 카드는 연속으로 생산할 수 없다 (직전 생산 카드, 차례가 바뀌어도). 고유 유닛은 예외', () => {
+  it('생산 핵심 규칙: 한 도시에서 같은 군사 카드를 연속으로 생산할 수 없다 (다른 도시는 상관없음, 고유 유닛 예외)', () => {
     let s = withHammers(at('denmark', ['agriculture', 'archery']), 5)
     s = apply(s, { type: 'produce', cityId: 0, defId: 'warrior' })
-    expect(me(s).lastProduced).toBe('warrior')
-    // 다음 차례에도 직전 생산이 전사면 전사는 못 만든다
+    expect(me(s).cities[0].lastProduced).toBe('warrior')
+    // 다음 차례에도 이 도시의 직전 생산이 전사면 전사는 못 만든다
     const next = mod(s, (c) => (c.players[0].turn!.produced = []))
     expect(() => apply(next, { type: 'produce', cityId: 0, defId: 'warrior' })).toThrow(/연속/)
     // 다른 카드는 된다. 그 뒤에는 다시 전사를 만들 수 있다
     const after = apply(next, { type: 'produce', cityId: 0, defId: 'archer' })
-    expect(me(after).lastProduced).toBe('archer')
-    expect(repeatBlocked(me(after), 'warrior')).toBe(false)
-    // 고유 유닛은 연속 생산 가능 (고유 유닛 생산은 직전 기록을 비운다)
-    expect(repeatBlocked(me(s), 'warrior', '아무 고유 유닛')).toBe(false)
+    expect(me(after).cities[0].lastProduced).toBe('archer')
+    expect(repeatBlocked(me(after).cities[0], 'warrior')).toBe(false)
+    // 다른 도시는 이 도시의 기록과 상관없다 (한 차례에 두 도시가 같은 카드를 하나씩 만드는 것은 된다)
+    expect(repeatBlocked({ ...me(s).cities[0], id: 1, lastProduced: undefined }, 'warrior')).toBe(false)
+    // 고유 유닛은 연속 생산 가능
+    expect(repeatBlocked(me(s).cities[0], 'warrior', '아무 고유 유닛')).toBe(false)
   })
 
   it('공격 방향은 무작위로 정해지고 세 방향이 고르게 나온다 (고를 수 없음)', () => {

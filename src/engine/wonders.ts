@@ -56,6 +56,7 @@ export function invest(s: GameState, p: Player, cityId: number, wonderId: string
   if (hammers > available) throw new RuleError('도시의 망치가 모자랍니다')
   s.investments.push({ wonderId, playerId: p.id, cityId, hammers })
   turn.produced.push(cityId)
+  city.lastProduced = undefined // 이 도시의 직전 생산이 불가사의가 되므로 군사 카드 연속 생산 기록을 비운다
   say(s, `${civById(p.civId).name} ${w.name}에 망치 ${hammers} 투자`)
 }
 
