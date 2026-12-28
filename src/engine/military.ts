@@ -87,11 +87,12 @@ export function producible(s: GameState, p: Player, defId: string, unique?: stri
 }
 
 /**
- * 생산 핵심 규칙 (사용자 결정): 같은 군사 카드는 연속으로 생산할 수 없다.
- * 직전에 생산한 일반 군사 카드(어느 도시·어느 차례든)와 같은 카드는 다음 생산에 고를 수 없다. 고유 유닛은 예외(연속 생산 가능).
+ * 생산 핵심 규칙 (사용자 결정): 한 도시에서 같은 군사 카드를 연속으로 생산할 수 없다.
+ * 그 도시의 직전 생산이 같은 일반 군사 카드면 막는다. 다른 도시는 상관없다 (한 차례에 두 도시가 같은 카드를 하나씩 만드는 것은 된다).
+ * 고유 유닛은 예외(연속 생산 가능). 그 도시가 불가사의에 투자하거나 고유 유닛을 만들면 기록을 비운다.
  */
-export function repeatBlocked(p: Player, defId: string, unique?: string): boolean {
-  return !unique && p.lastProduced === defId
+export function repeatBlocked(city: City, defId: string, unique?: string): boolean {
+  return !unique && city.lastProduced === defId
 }
 
 /**
@@ -148,7 +149,7 @@ export function produceCard(
   const ok = producible(s, p, a.defId, a.unique, city)
   if (!ok) throw new RuleError('지금 만들 수 없는 카드입니다 (기술·자원·더 높은 단계 보유 확인)')
   const { def, uq } = ok
-  if (repeatBlocked(p, def.id, a.unique)) throw new RuleError(`같은 군사 카드는 연속으로 생산할 수 없습니다 (직전 생산: ${def.name})`)
+  if (repeatBlocked(city, def.id, a.unique)) throw new RuleError(`한 도시에서 같은 군사 카드를 연속으로 생산할 수 없습니다 (이 도시의 직전 생산: ${def.name})`)
   if ((uq?.coastalOnly || def.special === 'coastalOnly') && !isCoastalCity(city)) {
     throw new RuleError('첫 5타일에 해안이 있는 도시에서만 만들 수 있습니다')
   }
@@ -158,7 +159,7 @@ export function produceCard(
   p.military.push(newCard(s, def.id, a.unique))
   noteOverflow(p, def.id, a.unique)
   turn.produced.push(a.cityId)
-  p.lastProduced = a.unique ? undefined : def.id
+  city.lastProduced = a.unique ? undefined : def.id
   say(s, `${civById(p.civId).name} ${a.unique ?? def.name} 생산 (망치 ${cost})`)
 }
 
