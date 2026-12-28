@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { MyTurnBanner } from '../ui/MyTurnBanner'
 import type { Action, GameView } from '../engine'
 import { TURN_PHASES, actorOf, civById, turnKey } from '../engine'
 import { Board } from '../ui/Board'
@@ -202,6 +203,8 @@ export function OnlineGameScreen({ online, onExit }: Props) {
     <WorldBoardCtx.Provider value={world ? worldStore : null}>
     <div className={`game${world ? ' world-mode' : ''}${world && mapOnly ? ' map-only' : ''}${world && planning ? ' placing' : ''}`}>
       {world && <WorldBackdrop game={game} focusId={planning ? me.id : (peekId ?? me.id)} store={worldStore} />}
+      {/* 다른 문명 차례가 끝나고 내 차례가 오면 화면 가운데 알림 */}
+      <MyTurnBanner mine={mine && !over && TURN_PHASES.includes(game.phase)} turnKey={`${game.round}:${me.id}`} />
       {pendingReport && <BattleReportModal key={pendingReport.seq} game={game} report={pendingReport} viewerId={game.viewer} lossSound={pendingReport.attackerId === game.viewer || pendingReport.defenderId === game.viewer} onClose={() => { setSeenBattle((n) => Math.max(n, pendingReport.seq)); setReplaySeq(null) }} />}
       <header className="top">
         <div>
