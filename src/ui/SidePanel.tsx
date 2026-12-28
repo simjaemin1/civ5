@@ -10,7 +10,7 @@ import { ICON, josa, policyName } from './format'
 const civName = (game: GameState, pid: number) => civById(game.players[pid].civId).name
 const KIND = { normal: '선전포고', retake: '탈환', city: '도시 공격' } as const
 
-/** 이번 라운드 차례 순서: 끝남 · 지금 · 남음. onView를 주면 문명을 눌러 메인 칸을 그 문명 시점으로 바꾼다 (지금 내정 중인 문명은 화면 쪽에서 내정 화면으로 보낸다) */
+/** 이번 라운드 차례 순서: 끝남 · 지금 · 남음. onView를 주면 문명을 눌러 메인 칸에 그 문명의 영토·현황을 띄운다 (지금 내정 중인 문명은 화면 쪽에서 내정 화면으로 보낸다) */
 export function TurnOrder({ game, seats, actor, onView, viewing }: { game: GameState; seats: { ai: boolean }[]; actor: number; onView?: (id: number) => void; viewing?: number | null }) {
   const live = game.order.filter((id) => !game.players[id].eliminated)
   const inTurns = game.phase !== 'battle' && game.phase !== 'over'
@@ -170,8 +170,8 @@ export function SidePanel({ game, seats, actor, viewer, onView, viewing, onShowB
     <aside className="side">
       <SearchBox />
       <div className="side-civ">
-        {/* 다른 문명 시점을 보는 중이면 그 문명의 카드 */}
-        <CivCard civId={game.players[viewing ?? viewer].civId} width={376} />
+        {/* 다른 문명 현황을 보는 중에도 내 문명 카드 그대로 (그 문명의 시점으로 바꾸지 않는다, 사용자 요청) */}
+        <CivCard civId={game.players[viewer].civId} width={376} />
       </div>
       <TurnOrder game={game} seats={seats} actor={actor} onView={onView} viewing={viewing} />
       <Threats game={game} viewer={viewer} />

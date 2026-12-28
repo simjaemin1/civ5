@@ -355,7 +355,8 @@ export function GameScreen({ initial, seats, onExit }: Props) {
             </div>
           </details>
           <TechTreeButton player={game.players[viewer]} players={game.order.map((id) => game.players[id])} />
-          <CivEmblem player={game.players[peekId ?? viewer]} />
+          {/* 다른 문명 현황을 보는 중에도 내 문명 기호 그대로 (사용자 요청) */}
+          <CivEmblem player={game.players[viewer]} />
         </div>
       </header>
       {error && <div className="error banner-error">⚠ {error}</div>}

@@ -72,7 +72,8 @@ export function CivDetail({ game, id, actor, notice, head, foot }: { game: GameS
 }
 
 /**
- * 차례 순서에서 고른 문명의 시점: 내 메인 칸 대신 그 문명의 공개 정보를 보여 준다.
+ * 차례 순서에서 고른 문명의 현황: 내 메인 칸 대신 그 문명의 영토와 현재 상황(공개 정보)을 보여 준다.
+ * 그 문명의 시점으로 바꾸지 않는다 (사용자 요청): 맨 위 문명 기호·오른쪽 문명 카드는 내 것 그대로.
  * 다른 문명으로 바꾸면 내용만 부드럽게 바뀐다. 기술 상태는 맨 위 플라스크 기술표에서 문명 표시를 눌러 본다.
  * 맨 아래 한 줄에 지금 내정 중인 문명이 무엇을 하는지 보여 주고, 오른쪽 아래 버튼(HomeButton)으로 내 내정 화면에 돌아간다.
  */
@@ -101,7 +102,7 @@ export function CivPeek({ game, id, actor, me, onNext, follow }: { game: GameSta
         notice={notice}
         head={
           <h3>
-            👁 {civById(p.civId).name} 시점 <small className="muted">(공개 정보)</small>
+            👁 {civById(p.civId).name} 현황 <small className="muted">(영토·현재 상황, 공개 정보)</small>
           </h3>
         }
         foot={id !== actor && <ActorStrip game={game} actor={actor} me={me} />}

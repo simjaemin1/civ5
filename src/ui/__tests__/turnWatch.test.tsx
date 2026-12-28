@@ -19,7 +19,7 @@ describe('다른 문명의 차례 지켜보기', () => {
     const actor = actorOf(s)
     const viewer = s.players.find((p) => p.id !== actor)!.id
     const html = renderToStaticMarkup(<CivPeek game={view(s, viewer)} id={actor} actor={actor} me={viewer} />)
-    expect(html).toContain(`${civById(s.players[actor].civId).name} 시점`)
+    expect(html).toContain(`${civById(s.players[actor].civId).name} 현황`)
     expect(html).toContain('기술 선택 중')
     expect(html).toContain('일꾼')
     expect(html).not.toContain('손에 든') // 비공개 정보는 쓰지 않는다
