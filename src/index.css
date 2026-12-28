@@ -1700,3 +1700,8 @@ img.res-mark { width: 20px; height: 15px; object-fit: contain; }
 }
 /* 배치 창의 휴대폰 축소(.bs-field scale 0.5)는 결과 장면에 쓰지 않는다 (결과 장면은 FitField가 맞춘다) */
 .bs-field.br-field { transform: none; margin: 0; align-self: auto; }
+/* 내 차례 시작 알림: 화면 가운데에 크게 잠깐 (MyTurnBanner) */
+.myturn-banner { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; pointer-events: none; animation: myturn-fade 2.2s ease-in-out forwards; }
+.myturn-banner span { padding: 22px 46px; border-radius: 18px; background: linear-gradient(180deg, rgba(60, 40, 12, 0.94), rgba(30, 20, 6, 0.94)); border: 3px solid #ffd76a; color: #ffe9a8; font-size: 44px; font-weight: 900; letter-spacing: 1px; text-shadow: 0 2px 6px #000; box-shadow: 0 0 40px rgba(255, 210, 90, 0.55), 0 12px 30px rgba(0, 0, 0, 0.6); }
+@keyframes myturn-fade { 0% { opacity: 0; transform: scale(0.85); } 12% { opacity: 1; transform: scale(1.04); } 20% { transform: scale(1); } 78% { opacity: 1; } 100% { opacity: 0; } }
+@media (max-width: 760px) { .myturn-banner span { font-size: 26px; padding: 14px 24px; } }

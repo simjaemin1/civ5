@@ -8,6 +8,7 @@ import { TechTreeButton } from './TechTreeButton'
 import { CivPeek, HomeButton } from './CivInspector'
 import { InfoTabs, LogPanel } from './InfoTabs'
 import { SidePanel } from './SidePanel'
+import { MyTurnBanner } from './MyTurnBanner'
 import { usePrefs } from './prefsStore'
 import { BoardStore, WorldBoardCtx } from './world3d/boardStore'
 import { WorldBackdrop } from './world3d/WorldBackdrop'
@@ -278,6 +279,8 @@ export function GameScreen({ initial, seats, onExit }: Props) {
     <WorldBoardCtx.Provider value={world ? worldStore : null}>
     <div className={`game${world ? ' world-mode' : ''}${world && mapOnly ? ' map-only' : ''}${world && ((game.phase === 'place' && !actorSeat.ai && !curtain && !over) || planning) ? ' placing' : ''}`}>
       {world && <WorldBackdrop game={game} focusId={planning ? planner!.id : (peekId ?? player.id)} store={worldStore} />}
+      {/* 사람 1명 + AI: AI 차례가 끝나고 내 차례가 오면 화면 가운데 알림 (사람이 여럿이면 가림막이 대신 알린다) */}
+      {humans === 1 && <MyTurnBanner mine={!actorSeat.ai && !over && TURN_PHASES.includes(game.phase)} turnKey={`${game.round}:${actor}`} />}
       {pendingReport && (
         <BattleReportModal
           key={pendingReport.seq}
