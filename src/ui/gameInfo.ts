@@ -1,6 +1,6 @@
 import type { City, GameState, GameView, MilitaryCardDef, Player } from '../engine'
 import { cityGrid } from './cityLayout'
-import { RESOURCES, TECHS, cardById, civById, cardCost, cardStats, findTile, isCoastalCity, isObsolete, producible, uniqueOf } from '../engine'
+import { RESOURCES, TECHS, cardById, civById, cardCost, cardStats, findTile, isCoastalCity, isObsolete, producible, repeatBlocked, uniqueOf } from '../engine'
 
 /** 타일 생김새 이름: 지형·자원 (예: "평지 밀") */
 function tileLook(t: City['tiles'][number]): string {
@@ -51,6 +51,7 @@ export function produceBlock(game: GameState, p: Player, def: MilitaryCardDef, u
   if (p.pendingCardDiscard?.length) return '넘친 군사 카드를 먼저 골라 버리세요'
   if (!p.techs.includes(tech)) return `기술 필요: ${TECHS.find((x) => x.id === tech)?.name ?? tech}`
   if (isObsolete(p, def)) return '상위 카드를 만들 수 있게 되어 더는 생산불가'
+  if (repeatBlocked(p, def.id, unique)) return '직전에 생산한 카드: 같은 카드는 연속 생산 불가'
   if (def.requires && !city.tiles.some((t) => t.card.resource === def.requires)) return `이 도시에 ${RESOURCES[def.requires]?.name ?? def.requires} 타일이 없음`
   if (uq && (game.uniqueSupply[uq.name]?.length ?? 0) === 0) return '고유 유닛 3장이 모두 나가 있음'
   if ((uq?.coastalOnly || def.special === 'coastalOnly') && !isCoastalCity(city)) return '첫 5타일에 해안이 있는 도시에서만'

@@ -1705,3 +1705,11 @@ img.res-mark { width: 20px; height: 15px; object-fit: contain; }
 .myturn-banner span { padding: 22px 46px; border-radius: 18px; background: linear-gradient(180deg, rgba(60, 40, 12, 0.94), rgba(30, 20, 6, 0.94)); border: 3px solid #ffd76a; color: #ffe9a8; font-size: 44px; font-weight: 900; letter-spacing: 1px; text-shadow: 0 2px 6px #000; box-shadow: 0 0 40px rgba(255, 210, 90, 0.55), 0 12px 30px rgba(0, 0, 0, 0.6); }
 @keyframes myturn-fade { 0% { opacity: 0; transform: scale(0.85); } 12% { opacity: 1; transform: scale(1.04); } 20% { transform: scale(1); } 78% { opacity: 1; } 100% { opacity: 0; } }
 @media (max-width: 760px) { .myturn-banner span { font-size: 26px; padding: 14px 24px; } }
+/* 휴대폰: 식량·망치→과학 창이 위쪽 머리 막대에 가려지지 않게 화면 맨 아래에 두고, 연구 창은 그 위로 올린다 (사용자 요청) */
+@media (max-width: 600px) {
+  .conv-float { top: auto; bottom: 8px; left: 8px; right: 8px; z-index: 22; transform: translateY(calc(100% + 30px)); }
+  .conv-float.open { transform: none; }
+  body:has(.conv-float.open) .research-float { bottom: 84px; max-height: calc(55vh - 76px); }
+  /* 연구 창이 나와 있는 동안 휴대폰에서는 일꾼 토큰 모음(식량 칩)이 연구 창·식량→과학 창을 가리지 않게 숨긴다 */
+  body:has(.research-float.open) #token-dock { display: none; }
+}

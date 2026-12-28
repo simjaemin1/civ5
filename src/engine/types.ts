@@ -106,6 +106,8 @@ export interface Player {
   policy: PolicyId | null
   /** 행복 상한을 넘어 이번 차례 끝에 직접 버려야 하는 일꾼 수 (도시를 눌러 한 명씩 버린다) */
   pendingDiscard?: number
+  /** 마지막으로 생산한 일반 군사 카드 (같은 카드는 연속으로 생산할 수 없다, 고유 유닛은 예외. 고유 유닛을 만들면 비운다) */
+  lastProduced?: string
   /** 보유 한도(한 종류 4장)를 넘어 골라 버려야 하는 군사 카드의 종류 (한 장마다 한 항목) */
   pendingCardDiscard?: string[]
   /** 마지막으로 기록에 남긴 인구(일꾼 수)·행복: 차례 끝에 바뀐 경우에만 "인구 3→4"처럼 기록한다 */
