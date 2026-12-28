@@ -174,7 +174,8 @@ export function OnlineGameScreen({ online, onExit }: Props) {
         <PendingPanel game={game} player={me} dispatch={dispatch} />
         <ChoicesPanel game={game} player={me} dispatch={dispatch} />
         <ScoutBox game={game} player={me} dispatch={dispatch} />
-        <ResearchPanel game={game} player={me} dispatch={dispatch} />
+        {/* 3D 화면: 정책을 고르는 동안은 같은 왼쪽 자리를 정책 창이 쓴다 (핫시트와 같게) */}
+        {!(world && (me.pendingPolicies > 0 || me.policyOffer)) && <ResearchPanel game={game} player={me} dispatch={dispatch} />}
       </>
     )
   } else if (game.phase === 'produce') {
@@ -183,7 +184,8 @@ export function OnlineGameScreen({ online, onExit }: Props) {
         <PendingPanel game={game} player={me} dispatch={dispatch} />
         <ChoicesPanel game={game} player={me} dispatch={dispatch} />
         <ScoutBox game={game} player={me} dispatch={dispatch} />
-        <ProducePanel game={game} player={me} dispatch={dispatch} />
+        {/* 정책을 골라야 하면 정책 창만 먼저 띄우고, 정책을 다 고른 뒤에 생산 창이 나온다 (사용자 요청, 핫시트와 같게) */}
+        {!(me.pendingPolicies > 0 || me.policyOffer) && <ProducePanel game={game} player={me} dispatch={dispatch} />}
       </>
     )
   } else if (game.phase === 'declare') {

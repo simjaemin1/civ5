@@ -6,7 +6,7 @@ import type { TechDef, WonderCardDef } from './data'
 import { apply, researchableTechs } from './game'
 import { canHammerScience, computeYields, ctxOf, culture, happiness, rationalismScience, tileYield, totalWorkers, tourism } from './yields'
 import { conditionMet, investableWonders, minHammers } from './wonders'
-import { cardCost, heldCount, holdLimit, isObsolete, producible, uniqueOf, upgradeTargets } from './military'
+import { cardCost, heldCount, holdLimit, isObsolete, producible, repeatBlocked, uniqueOf, upgradeTargets } from './military'
 import { declarationTargets, findTile, occupiedTiles } from './war'
 import { scoutedCards } from './scouting'
 import { battleActions, battleOdds } from './aiBattle'
@@ -233,7 +233,7 @@ function hammerUse(s: GameState, p: Player): Map<number, number[]> {
   for (const city of p.cities) {
     const costs: number[] = []
     for (const o of cardOptions(p)) {
-      if (o.def.notBattle || o.def.special === 'coastalOnly' || (!o.unique && heldCount(p, o.def.id) >= holdLimit(p, o.def.id)) || !producible(s, p, o.def.id, o.unique, city)) continue
+      if (o.def.notBattle || o.def.special === 'coastalOnly' || (!o.unique && heldCount(p, o.def.id) >= holdLimit(p, o.def.id)) || repeatBlocked(p, o.def.id, o.unique) || !producible(s, p, o.def.id, o.unique, city)) continue
       costs.push(cardCost(p, o.def, o.unique ? uniqueOf(p, o.unique) : undefined))
     }
     for (const w of investableWonders(s, p, city)) costs.push(-minHammers(p, w)) // 음수: 불가사의 최소 망치
@@ -1353,7 +1353,7 @@ function produceCandidates(s: GameState, p: Player): Action[] {
     const riskyActions: Action[] = bids.risky.map((w) => ({ type: 'invest', cityId: city.id, wonderId: w.id, hammers: h }))
     const cardActions: Action[] = []
     for (const o of cardOptions(p)) {
-      if (o.def.notBattle || (!o.unique && heldCount(p, o.def.id) >= holdLimit(p, o.def.id)) || !producible(s, p, o.def.id, o.unique, city) || cardCost(p, o.def, o.unique ? uniqueOf(p, o.unique) : undefined) > h) continue
+      if (o.def.notBattle || (!o.unique && heldCount(p, o.def.id) >= holdLimit(p, o.def.id)) || repeatBlocked(p, o.def.id, o.unique) || !producible(s, p, o.def.id, o.unique, city) || cardCost(p, o.def, o.unique ? uniqueOf(p, o.unique) : undefined) > h) continue
       cardActions.push({ type: 'produce', cityId: city.id, defId: o.def.id, unique: o.unique })
     }
     // 군대가 3장 미만이거나 이웃의 군사에 비해 수비가 모자라면 군사 카드를 먼저, 그 뒤에는 불가사의에 망치를 모두 건다
