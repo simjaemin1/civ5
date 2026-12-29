@@ -48,10 +48,25 @@ console.log(
 )
 
 if (share && !publicUrl) {
-  const tunnel = startTunnel(port, (url) => {
-    publicUrl = url
-    console.log(`\n✅ 인터넷 공개 주소: ${url}\n   방장도 이 주소로 열어 방을 만들면 초대 주소가 이 주소로 나옵니다. (서버를 끄면 주소도 사라집니다)\n`)
-  })
+  const tunnel = startTunnel(
+    port,
+    (url, ready) => {
+      publicUrl = url
+      if (ready) console.log(`\n✅ 인터넷 공개 주소: ${url}\n   방장도 이 주소로 열어 방을 만들면 초대 주소가 이 주소로 나옵니다. (서버를 끄면 주소도 사라집니다)\n`)
+      else
+        console.log(
+          [
+            '',
+            `⚠ 인터넷 공개 주소: ${url}`,
+            '   주소는 받았지만 90초 동안 이 PC에서 그 주소로 접속되는 것을 확인하지 못했습니다.',
+            '   잠시 뒤 열어 보세요. 그래도 "사이트에 연결할 수 없음"이면: PowerShell에서  ipconfig /flushdns  실행 뒤 다시 열기,',
+            '   또는 서버를 껐다 켜서 새 주소 받기. 백신·방화벽이 cloudflared를 막고 있을 수도 있습니다.',
+            '',
+          ].join('\n'),
+        )
+    },
+    () => console.log('   터널 연결됨. 공개 주소가 실제로 열리는지 확인하는 중… (보통 5~30초, 이 문구가 바뀔 때까지 주소를 열지 마세요)'),
+  )
   const stop = () => {
     tunnel.stop()
     process.exit(0)
