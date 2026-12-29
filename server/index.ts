@@ -68,6 +68,8 @@ export function lanAddresses(port: number, ifaces = networkInterfaces()): string
 /** 초대 주소 후보 (GET /api/info): 공개 주소(PUBLIC_URL·터널)가 있으면 그것, 그리고 같은 와이파이 주소들 */
 export interface ServerInfo {
   publicUrl: string | null
+  /** 공개 주소가 열리기를 기다리는 중 */
+  publicPending: boolean
   lan: string[]
 }
 
@@ -83,6 +85,7 @@ export function startServer(opts: {
   store: Store
   staticDir?: string
   publicUrl?: () => string | null
+  publicPending?: () => boolean
   /** 클라우드에서는 같은 와이파이 주소가 의미가 없으므로 보여 주지 않는다 */
   hideLan?: boolean
   limits?: Partial<HubLimits>
@@ -99,7 +102,7 @@ export function startServer(opts: {
       if (url === '/api/info' && req.method === 'GET') {
         const addr = server.address()
         const port = typeof addr === 'object' && addr ? addr.port : opts.port
-        return sendJson(res, 200, { publicUrl: opts.publicUrl?.() ?? null, lan: opts.hideLan ? [] : lanAddresses(port) } satisfies ServerInfo)
+        return sendJson(res, 200, { publicUrl: opts.publicUrl?.() ?? null, publicPending: opts.publicPending?.() ?? false, lan: opts.hideLan ? [] : lanAddresses(port) } satisfies ServerInfo)
       }
       // 클라우드의 상태 확인용 (살아 있으면 200)
       if (url === '/api/health' && req.method === 'GET') return sendJson(res, 200, { ok: true, rooms: hub.rooms.size })
