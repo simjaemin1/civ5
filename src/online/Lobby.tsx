@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { fetchServerInfo } from './api'
+import type { ServerInfo } from './api'
 import { CIVS } from '../engine'
 import { CivCard } from '../ui/cards/CivCard'
 import type { OnlineRoom } from './useOnlineRoom'
@@ -95,7 +96,7 @@ const isLocalHost = (h: string) => h === 'localhost' || h.startsWith('127.') || 
  * 서버가 알려 주는 공개 주소(npm run share의 터널, PUBLIC_URL) 또는 같은 와이파이 주소로 만든다.
  */
 function InviteBox({ room }: { room: string }) {
-  const [info, setInfo] = useState<{ publicUrl: string | null; lan: string[] } | null>(null)
+  const [info, setInfo] = useState<ServerInfo | null>(null)
   // 터널 주소는 서버가 켜진 뒤 조금 늦게 생기므로, 공개 주소가 생길 때까지 몇 초마다 다시 묻는다
   useEffect(() => {
     let stop = false
@@ -138,7 +139,12 @@ function InviteBox({ room }: { room: string }) {
           ))}
         </ul>
       )}
-      {local && !info?.publicUrl && (
+      {info?.publicPending && (
+        <p className="small" data-testid="public-pending">
+          ⏳ 멀리 있는 친구용 인터넷 주소를 준비하는 중입니다 (보통 1분 안, 길면 20분쯤). 서버를 끄지 말고 기다리면 여기에 자동으로 나옵니다.
+        </p>
+      )}
+      {local && !info?.publicUrl && !info?.publicPending && (
         <p className="warn-text small">
           ⚠ 지금 연 주소(localhost)는 이 PC에서만 열립니다.
           {info?.lan.length ? ' 같은 와이파이(공유기)에 있는 친구는 위 주소로 들어올 수 있습니다.' : ''} 멀리 있는 친구와 하려면 서버를 끄고{' '}
