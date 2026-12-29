@@ -50,22 +50,38 @@ console.log(
 if (share && !publicUrl) {
   const tunnel = startTunnel(
     port,
-    (url, ready) => {
+    (url) => {
       publicUrl = url
-      if (ready) console.log(`\n✅ 인터넷 공개 주소: ${url}\n   방장도 이 주소로 열어 방을 만들면 초대 주소가 이 주소로 나옵니다. (서버를 끄면 주소도 사라집니다)\n`)
-      else
-        console.log(
-          [
-            '',
-            `⚠ 인터넷 공개 주소: ${url}`,
-            '   주소는 받았지만 90초 동안 이 PC에서 그 주소로 접속되는 것을 확인하지 못했습니다.',
-            '   잠시 뒤 열어 보세요. 그래도 "사이트에 연결할 수 없음"이면: PowerShell에서  ipconfig /flushdns  실행 뒤 다시 열기,',
-            '   또는 서버를 껐다 켜서 새 주소 받기. 백신·방화벽이 cloudflared를 막고 있을 수도 있습니다.',
-            '',
-          ].join('\n'),
-        )
+      console.log(
+        `\n🌐 인터넷 공개 주소: ${url}   ← 멀리 있는 친구\n` +
+          `   방장은 http://localhost:${port} 로 열어도 됩니다. 방을 만들면 초대 주소는 위의 공개 주소로 나옵니다. (서버를 끄면 주소도 사라집니다)\n` +
+          '   열리는지 확인하는 중… (최대 30초, 결과가 나온 뒤에 여는 것이 좋습니다)',
+      )
     },
-    () => console.log('   터널 연결됨. 공개 주소가 실제로 열리는지 확인하는 중… (보통 5~30초, 이 문구가 바뀔 때까지 주소를 열지 마세요)'),
+    (url, r) => {
+      const host = new URL(url).hostname
+      const lines: Record<typeof r.state, string[]> = {
+        ok: [`✅ 확인됨: 공개 주소가 열립니다. ${url}`],
+        blockedHere: [
+          '⚠ 공개 주소는 정상인데, 이 PC의 인터넷(통신사·공유기·백신)이 그 주소를 찾지 못합니다.',
+          `   방장은 http://localhost:${port} 로 여세요. 다른 인터넷을 쓰는 친구는 공개 주소로 들어올 수 있습니다.`,
+          '   이 PC에서도 열려면: 윈도우 설정 → 네트워크 → DNS를 1.1.1.1 로 바꾸기 (또는 크롬 설정 → 보안 → 보안 DNS 사용 → Cloudflare)',
+        ],
+        badReply: [
+          `⚠ 공개 주소까지는 갔지만 게임 서버의 답이 오지 않았습니다 (응답 ${r.status}).`,
+          '   잠시 뒤 다시 열어 보고, 그래도 안 되면 서버를 껐다 켜서 새 주소를 받으세요.',
+        ],
+        unreachable: [
+          '⚠ 이 PC에서는 공개 주소에 접속되지 않습니다 (주소는 만들어졌습니다). 백신·방화벽이 막는 것일 수 있습니다.',
+          `   방장은 http://localhost:${port} 로 열고, 친구에게 공개 주소가 열리는지 물어보세요.`,
+        ],
+        unknown: [
+          `⚠ 30초 안에 주소(${host})를 찾지 못했습니다. 아직 만들어지는 중이거나 이 인터넷이 막는 것일 수 있습니다.`,
+          `   방장은 http://localhost:${port} 로 열고, 친구에게 공개 주소가 열리는지 물어보세요. 친구도 안 되면 서버를 껐다 켜서 새 주소를 받으세요.`,
+        ],
+      }
+      console.log(['', ...lines[r.state], ''].join('\n'))
+    },
   )
   const stop = () => {
     tunnel.stop()
