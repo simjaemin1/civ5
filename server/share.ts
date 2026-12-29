@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process'
 import type { ChildProcess } from 'node:child_process'
 import { Resolver } from 'node:dns/promises'
+import { request } from 'node:https'
 
 /** 터널이 주소를 받기 전에 끝나면 다시 띄우는 횟수 (Cloudflare 빠른 터널은 가끔 바로 실패한다) */
 const TUNNEL_TRIES = 3
@@ -10,36 +11,95 @@ export interface Tunnel {
   stop(): void
 }
 
-/** 공개 주소가 실제로 열리는지 기다리는 최대 시간 */
-const READY_MS = 90_000
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+/** 공개 주소가 실제로 열리는지 확인하는 최대 시간 (주소는 확인 전에 이미 보여 준다) */
+const CHECK_MS = 30_000
+/** 공용 DNS에서 주소를 못 찾아도 이만큼 지나면 이 PC의 DNS로 직접 접속해 본다 */
+const PUBLIC_DNS_MS = 12_000
 
 /**
- * 새 trycloudflare 주소는 cloudflared가 주소를 찍은 뒤 몇 초~수십 초가 지나야 열린다.
- * 그 전에 브라우저로 열면 "사이트에 연결할 수 없음"이 뜨고, Windows·통신사 DNS가 "없는 주소"를 몇 분 동안 기억해 그 뒤에도 안 열린다.
- * 그래서 내 PC의 DNS를 건드리지 않게 Cloudflare·Google DNS(1.1.1.1·8.8.8.8)에 직접 물어 주소가 생긴 것을 확인하고,
- * 그 주소로 실제 접속이 되는지까지 본 뒤에 알린다. 끝내 확인이 안 되면 false (주소는 그래도 알린다).
+ * 공개 주소 확인 결과.
+ * - ok: 이 PC에서 열린다
+ * - blockedHere: 주소는 정상인데 이 PC(통신사·공유기·백신)의 DNS가 그 주소를 못 찾는다. 다른 인터넷을 쓰는 친구는 열 수 있다
+ * - badReply: 주소까지는 갔는데 우리 서버의 답이 아니다 (status: 마지막 응답 코드)
+ * - unreachable: 주소는 있는데 접속이 안 된다
+ * - unknown: 주소를 어디서도 찾지 못했다
  */
-export async function waitPublic(url: string, isStopped: () => boolean, ms = READY_MS): Promise<boolean> {
-  const host = new URL(url).hostname
-  const dns = new Resolver()
-  dns.setServers(['1.1.1.1', '8.8.8.8'])
-  const until = Date.now() + ms
-  let ip: string | null = null
-  while (!isStopped() && Date.now() < until) {
-    try {
-      if (!ip) ip = (await dns.resolve4(host))[0] ?? null
-      if (ip) {
-        // 주소가 생긴 뒤에야 실제로 접속해 본다 (이때는 내 PC DNS도 처음 묻는 것이라 "없는 주소"가 기억되지 않는다)
-        const res = await fetch(`https://${host}/`, { signal: AbortSignal.timeout(8000) }).catch(() => null)
-        if (res && res.status < 500) return true
-      }
-    } catch {
-      // 아직 주소가 없음
+export interface TunnelCheck {
+  state: 'ok' | 'blockedHere' | 'badReply' | 'unreachable' | 'unknown'
+  status?: number
+}
+
+/** 확인에 쓰는 통신 (테스트에서는 바꿔 끼운다). hit: 응답 코드와 우리 서버의 답인지, 접속이 안 되면 null */
+export interface Probes {
+  /** 공용 DNS에 직접 물은 IP (이 PC의 DNS를 거치지 않는다) */
+  publicIp(host: string): Promise<string | null>
+  /** ip를 주면 그 IP로 바로, 안 주면 이 PC의 DNS로 접속 */
+  hit(host: string, ip?: string): Promise<{ status: number; ours: boolean } | null>
+}
+
+const realProbes: Probes = {
+  async publicIp(host) {
+    const doh = async (url: string) => {
+      const res = await fetch(url, { headers: { accept: 'application/dns-json' }, signal: AbortSignal.timeout(4000) })
+      const body = (await res.json()) as { Answer?: { type: number; data: string }[] }
+      const ip = body.Answer?.find((a) => a.type === 1)?.data
+      if (!ip) throw new Error('no address')
+      return ip
     }
-    await sleep(2500)
+    const udp = async () => {
+      const dns = new Resolver({ timeout: 2000, tries: 1 })
+      dns.setServers(['1.1.1.1', '8.8.8.8'])
+      return (await dns.resolve4(host))[0]
+    }
+    // UDP 53번을 막거나 가로채는 통신망이 있어 HTTPS로도 함께 묻는다
+    return Promise.any([doh(`https://1.1.1.1/dns-query?name=${host}&type=A`), doh(`https://dns.google/resolve?name=${host}&type=A`), udp()]).catch(() => null)
+  },
+  hit(host, ip) {
+    return new Promise((done) => {
+      const req = request({ host: ip ?? host, servername: host, path: '/api/health', headers: { host }, timeout: 5000, agent: false }, (res) => {
+        let body = ''
+        res.on('data', (c: Buffer) => (body = (body + c.toString()).slice(0, 500)))
+        res.on('end', () => done({ status: res.statusCode ?? 0, ours: res.statusCode === 200 && body.includes('"ok":true') }))
+        res.on('error', () => done(null))
+      })
+      req.on('timeout', () => req.destroy())
+      req.on('error', () => done(null))
+      req.end()
+    })
+  },
+}
+
+/**
+ * 공개 주소가 열리는지 확인한다. 무슨 일이 있어도 ms 안에 끝난다.
+ * 새 주소는 생기기까지 몇 초 걸리고, 그 전에 이 PC의 DNS로 물으면 "없는 주소"가 몇 분 동안 기억된다. 그래서 공용 DNS에 먼저 묻는다.
+ */
+export async function checkPublic(url: string, isStopped: () => boolean, probes: Probes = realProbes, ms = CHECK_MS, publicDnsMs = PUBLIC_DNS_MS, gapMs = 1500): Promise<TunnelCheck> {
+  const host = new URL(url).hostname
+  const start = Date.now()
+  let last: TunnelCheck = { state: 'unknown' }
+  let over = false
+  const loop = async (): Promise<TunnelCheck> => {
+    let ip: string | null = null
+    while (!over && !isStopped()) {
+      ip ??= await probes.publicIp(host)
+      if (ip || Date.now() - start >= publicDnsMs) {
+        const [here, direct] = await Promise.all([probes.hit(host), ip ? probes.hit(host, ip) : null])
+        if (here?.ours) return { state: 'ok' }
+        const reply = here ?? direct
+        if (direct?.ours && !here) last = { state: 'blockedHere' }
+        else if (reply) last = { state: 'badReply', status: reply.status }
+        else if (ip) last = { state: 'unreachable' }
+      }
+      await new Promise((r) => setTimeout(r, gapMs))
+    }
+    return last
   }
-  return false
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const limit = new Promise<TunnelCheck>((r) => (timer = setTimeout(() => r(last), ms)))
+  const result = await Promise.race([loop(), limit])
+  over = true
+  clearTimeout(timer)
+  return result
 }
 
 /**
@@ -47,7 +107,7 @@ export async function waitPublic(url: string, isStopped: () => boolean, ms = REA
  * 계정·공유기 설정이 필요 없다. 주소를 받기 전에 끝나면 몇 번 다시 해 보고, 그래도 안 되면 cloudflared가 남긴 오류를 보여 준다.
  * cloudflared가 없으면 설치 방법을 알려 준다 (서버는 그대로 켜진다).
  */
-export function startTunnel(port: number, onUrl: (url: string, ready: boolean) => void, onWait?: () => void): Tunnel {
+export function startTunnel(port: number, onUrl: (url: string) => void, onCheck?: (url: string, result: TunnelCheck) => void): Tunnel {
   const bin = process.env.CLOUDFLARED ?? 'cloudflared'
   let child: ChildProcess | null = null
   let stopped = false
@@ -78,14 +138,12 @@ export function startTunnel(port: number, onUrl: (url: string, ready: boolean) =
         url = m[0]
       }
       if (/Registered tunnel connection/i.test(text)) registered = true
-      // 주소를 받고 터널이 Cloudflare에 붙은 뒤에야 확인을 시작한다 (그 전에 주소를 물으면 "없는 주소"가 기억될 수 있다)
+      // 터널이 Cloudflare에 붙으면 주소를 바로 알리고, 열리는지는 그 뒤에 확인한다 (확인이 안 돼도 주소를 숨기지 않는다)
       if (url && registered && !announced) {
         announced = true
         const u = url
-        onWait?.()
-        void waitPublic(u, () => stopped).then((ready) => {
-          if (!stopped) onUrl(u, ready)
-        })
+        onUrl(u)
+        if (onCheck) void checkPublic(u, () => stopped).then((result) => !stopped && onCheck(u, result))
       }
     }
     child.stdout?.on('data', scan)
