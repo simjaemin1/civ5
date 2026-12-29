@@ -3,6 +3,7 @@ import type { IncomingMessage, Server, ServerResponse } from 'node:http'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { extname, join, normalize } from 'node:path'
 import { networkInterfaces } from 'node:os'
+import { gzipSync } from 'node:zlib'
 import { WebSocketServer } from 'ws'
 import type { WebSocket } from 'ws'
 import { Hub } from './hub'
@@ -13,7 +14,11 @@ import type { Store } from './store'
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
   '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.woff2': 'font/woff2',
+  '.webp': 'image/webp', '.glb': 'model/gltf-binary',
 }
+
+/** 줄여 보내면 작아지는 글자 파일 (그림·모형은 이미 압축되어 있다) */
+const GZIP = new Set(['.html', '.js', '.css', '.json', '.svg'])
 
 export interface RunningServer {
   hub: Hub
@@ -41,15 +46,45 @@ function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.end(JSON.stringify(body))
 }
 
-/** 빌드한 클라이언트(dist)가 있으면 함께 내려 준다 */
+/** 한 번 줄인 파일은 기억해 둔다 (글자 파일 십여 개, 1MB 안팎) */
+const zipped = new Map<string, { mtime: number; body: Buffer }>()
+
+/**
+ * 빌드한 클라이언트(dist)가 있으면 함께 내려 준다.
+ * assets/의 파일은 이름에 내용 표시(해시)가 들어 있어 바뀌면 이름도 바뀐다: 브라우저가 1년 동안 기억하게 해 다시 열 때 또 받지 않는다
+ * (3D 모형·그림이 25MB쯤이라 느린 터널에서 느리고, 클라우드에서는 보낸 양이 요금이 된다). 그 밖의 파일은 매번 새것인지 묻게 한다.
+ */
 function serveStatic(dir: string | undefined, req: IncomingMessage, res: ServerResponse): void {
   if (!dir) return void sendJson(res, 404, { error: 'not found' })
   const urlPath = decodeURIComponent((req.url ?? '/').split('?')[0])
   let file = normalize(join(dir, urlPath))
   if (!file.startsWith(dir)) return void sendJson(res, 403, { error: 'forbidden' })
-  if (!existsSync(file) || statSync(file).isDirectory()) file = join(dir, 'index.html') // 새로고침해도 SPA가 열리게
+  const asset = urlPath.startsWith('/assets/')
+  if (!existsSync(file) || statSync(file).isDirectory()) {
+    if (asset) return void sendJson(res, 404, { error: 'not found' }) // 옛 화면이 찾는 지난 버전 파일: 화면(html)을 대신 주면 1년 기억된다
+    file = join(dir, 'index.html') // 새로고침해도 SPA가 열리게
+  }
   if (!existsSync(file)) return void sendJson(res, 404, { error: 'not found' })
-  res.writeHead(200, { 'content-type': MIME[extname(file)] ?? 'application/octet-stream' })
+  const ext = extname(file)
+  const mtime = statSync(file).mtimeMs
+  const headers: Record<string, string> = {
+    'content-type': MIME[ext] ?? 'application/octet-stream',
+    'cache-control': asset ? 'public, max-age=31536000, immutable' : 'no-cache',
+  }
+  if (!asset) {
+    headers.etag = `W/"${mtime.toString(36)}"`
+    if (req.headers['if-none-match'] === headers.etag) return void res.writeHead(304, headers).end()
+  }
+  if (GZIP.has(ext)) {
+    headers.vary = 'accept-encoding'
+    if (/\bgzip\b/.test(String(req.headers['accept-encoding'] ?? ''))) {
+      let z = zipped.get(file)
+      if (z?.mtime !== mtime) zipped.set(file, (z = { mtime, body: gzipSync(readFileSync(file)) }))
+      res.writeHead(200, { ...headers, 'content-encoding': 'gzip' })
+      return void res.end(z.body)
+    }
+  }
+  res.writeHead(200, headers)
   res.end(readFileSync(file))
 }
 

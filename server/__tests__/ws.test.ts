@@ -1,3 +1,6 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { WebSocket } from 'ws'
 import { actorOf, aiStep } from '../../src/engine'
@@ -117,6 +120,33 @@ describe('HTTP + WebSocket', () => {
     expect(info.publicUrl).toBe(url)
     expect(Array.isArray(info.lan)).toBe(true)
     expect(info.lan.every((u: string) => !u.includes('127.0.0.1') && u.endsWith(`:${running!.port}`))).toBe(true)
+  })
+
+  it('화면 파일: assets는 오래 기억하게, 화면(html)은 매번 확인하게, 글자 파일은 줄여서 보낸다', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'civ5-dist-'))
+    mkdirSync(join(dir, 'assets'))
+    writeFileSync(join(dir, 'index.html'), '<title>app</title>')
+    const js = 'console.log(1);'.repeat(500)
+    writeFileSync(join(dir, 'assets', 'index-abc.js'), js)
+    writeFileSync(join(dir, 'assets', 'm-abc.glb'), 'glb')
+    running = await startServer({ port: 0, store: new MemoryStore(), staticDir: dir })
+    const at = `http://127.0.0.1:${running.port}`
+    const r = await fetch(`${at}/assets/index-abc.js`)
+    expect(r.headers.get('cache-control')).toContain('immutable')
+    expect(r.headers.get('content-encoding')).toBe('gzip')
+    expect(await r.text()).toBe(js)
+    const plain = await fetch(`${at}/assets/index-abc.js`, { headers: { 'accept-encoding': 'identity' } })
+    expect(plain.headers.get('content-encoding')).toBe(null)
+    expect(await plain.text()).toBe(js)
+    expect((await fetch(`${at}/assets/m-abc.glb`)).headers.get('content-encoding')).toBe(null)
+    // 지난 버전의 파일 이름에는 화면(html)을 대신 주지 않는다
+    expect((await fetch(`${at}/assets/old-xyz.js`)).status).toBe(404)
+    const page = await fetch(`${at}/?room=ABCDE`)
+    expect(page.headers.get('cache-control')).toBe('no-cache')
+    expect(await page.text()).toContain('app')
+    const again = await fetch(`${at}/`, { headers: { 'if-none-match': page.headers.get('etag')! } })
+    expect(again.status).toBe(304)
+    rmSync(dir, { recursive: true })
   })
 
   it('같은 와이파이 주소는 실제 어댑터를 먼저, 가상 어댑터(WSL 등)를 뒤에 둔다', () => {
